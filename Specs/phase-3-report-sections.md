@@ -2,6 +2,8 @@
 
 Status: **APPROVED by the user on 2026-11-15** (written the same day at the user's request, after Phase 2h's "stop this path").
 **Amendment 1** (2026-11-16, before the freeze of step 3): "not stated" is measured on test 2; see the end of this file.
+**Steps 1 to 5 DONE** (2026-12-02): rule 2, **"improve"** ([`Results/phase-3-analysis.md`](../Results/phase-3-analysis.md)).
+Waiting at the GATE of step 5: the user decides what follows. Steps 6 and 7 run only on "build".
 The decisions are mine, each with the alternative.
 Depends on `v2.8.0`. Follows `Spec-Driven Development.md`, Phase 3: two free-text sections with their own prompts; the metrics
 prompt, schema, parser, dataset and evaluation stay unchanged.

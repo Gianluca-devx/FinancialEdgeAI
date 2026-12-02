@@ -43,6 +43,11 @@ without a deadline; it began as an academic challenge.
   added, it reads 96% of the 17 reports the changes came from, but only **55% on 10 new reports** (67% on their true pages), under
   the 70% fixed beforehand; it still never shows a wrong amount. On the new reports it beats the first round by 3 amounts: each new
   set of layouts brings forms a rule list does not have. See [the second round](#results-the-table-reader-second-round-phase-2h).
+- **The overview and business sections (Phase 3) rarely invent, but leave out too much.** On the start of Item 1 of 21 annual
+  reports, the base model's two short texts have an invented item in **1.6%** of the answers (the limit was 5%), but cover only
+  **63%** of the key facts (70% needed; the business section 52%, leaving out segment and product names). Some overviews also run
+  a few words too long. The rule fixed beforehand gives "improve"; `lora-v3` is worse on free text, so it would be off for these
+  sections. See [the sections](#results-the-overview-and-business-sections-phase-3).
 
 ## How the extraction is designed
 
@@ -279,6 +284,42 @@ labelled by hand after the freeze and spot-checked by the user. Analysis: [`Resu
   supplied, so the currency guard is tested on made-up statements only; the reader has not run on the phone. All 27 reports are now
   used.
 
+### Results: the overview and business sections (Phase 3)
+
+The app's two other parts are free text: a **company overview** (at most 60 words) and the **main business** (at most 100), each
+from its own prompt (`Prompts/`), answered "Not stated in the text." when the text describes no business.
+- **The text:** a heading rule takes the start of Item 1 ("Business") of a 10-K, up to 2,500 tokens.
+- **Development:** the prompts were written on 5 reports (8 versions).
+- **The freeze:** the prompts, the rule, the checker and the script were frozen by commit and hash.
+- **The labels:** 6 key facts per report were labelled on 21 other reports, whose Item 1 had never been read. The user
+  spot-checked one report.
+- **The measure:** a checker flags every number or name not in the text, and each flag was confirmed or rejected by hand.
+- **"Not stated":** measured on test 2's 30 statements.
+
+On the Mac, 3 seeds. Analysis: [`Results/phase-3-analysis.md`](Results/phase-3-analysis.md).
+
+| Base model, 21 held-out texts | Result | Needed for "build" |
+|---|---|---|
+| Answers with an invented item | **2/126 (1.6%)** | at most 5% |
+| Key facts covered | **170/270 (63.0%)**: overview 81%, business 52% | at least 70% |
+| Answers in format | **110/126 (87.3%)**, every miss an overview over 60 words | at least 95% |
+| "Not stated" on test 2 | **156/180 (86.7%)** | at least 90% |
+
+- **The rule fixed beforehand gives "improve".**
+  - The texts rarely say what the report does not: both invented answers give a home country to a text that holds no business
+    description.
+  - The business section describes the company in general terms and leaves out its segments (24/54) and products (31/54).
+  - No answer gives the headquarters that 2 texts state.
+- **`lora-v3` is worse than the base model** beyond the seed spread: it writes made-up image links, copies the prompt's example,
+  and never answers "not stated". It would be off for the sections.
+- **Development overstated the business coverage** (73% on the 5 reports the prompts were written on, 52% on the new ones).
+- **Limits:**
+  - 21 texts of large US companies, and only the first 2,500 tokens of Item 1;
+  - the labeller wrote the prompts;
+  - key terms miss a few paraphrases (by hand, about 2 facts per seed: still under 70%);
+  - not run on the phone (an estimate from Phase 2f's speeds: about 65 s for both sections).
+- **Everything is now used:** all 27 reports, and both "not stated" sets.
+
 ### What the iPhone costs
 
 | | v1.1.0 (7 numbers) | Schema version 1 (13 strings) |
@@ -373,6 +414,8 @@ Dataset/                         300 labelled statements, schema.json, the promp
 Scripts/                         generate and validate the dataset, render the prompt, summarise and compare reports
 Scripts/lora/                    LoRA training: data check, config, run record (needs mlx-lm; weights never committed)
 Scripts/pdf_pilot.py, table_reader.sh   the PDF pilot (Phase 2f) and the Mac driver of the table reader (Phase 2g); tests in Scripts/tests/
+Scripts/sections.py, lora/section_generate.py   the overview and business sections (Phase 3): the start of Item 1, the checker, the Mac runs
+Prompts/                         the prompts of the two sections (instructions and template each)
 Results/                         model gate, the baselines and the LoRA run (reports, tables, analysis), comparisons
 Specs/                           the written specs of each phase (metrics, schema, extended call, LoRA, safeguards, real-style distractors)
 ```
@@ -428,11 +471,17 @@ the prompt, of the test split with its labels, and of the schema. The schema 1 b
 The synthetic task is solved well enough to be measured against real text, which it does not yet cover. What to do next, each a
 new experiment with its own comparison:
 
-1. **After the table reader's "stop"** ([Phase 2h](#results-the-table-reader-second-round-phase-2h)), the choice is the user's,
-   each a new spec: leave PDF statements for now and turn to the overview and business sections; or a different design for the
-   rows (code keeps the rows, year columns, unit and sign, which it never got wrong, and something more general than a synonym
-   table, such as the model choosing among the page's row labels, decides which row is which field), measured on new reports; or
-   build with the reader as it is, its nulls shown as "not found", which is against the rule and would be disclosed as such.
+1. **After the sections' "improve"** ([Phase 3](#results-the-overview-and-business-sections-phase-3)), the choice is the
+   user's:
+   - **Improve:** a second round of prompt changes aimed at the measured misses (the segment and product names, a shorter
+     overview, one more "not stated" example, the locate rule), developed on the 26 known reports and measured on new reports
+     from the user.
+   - **Build anyway:** disclosed as against the rule.
+   - **Stop here:** the app stays with the metrics.
+
+   PDF statements stopped after [Phase 2h](#results-the-table-reader-second-round-phase-2h). A different design for the rows
+   (code keeps the rows, year columns, unit and sign, and the model chooses among the page's row labels) remains an option
+   that would need new reports.
 2. **More real passages, with stated fields.** Phase 2d is read on 12 fresh passages with no stated field; a larger blind set from other reports (the 17 reports are used up) would measure extraction on real text too.
 3. **A garbled key** is now repaired in the app (Phase 2c) instead of asked again; the cause (the adapter writing it) remains, and constrained
    decoding would remove it if it becomes available.
@@ -452,7 +501,7 @@ adapters are not committed (`.gitignore` excludes them): the config, the data an
 ([`Scripts/lora/runs/lora-v1.md`](Scripts/lora/runs/lora-v1.md), [`lora-v2.md`](Scripts/lora/runs/lora-v2.md), [`lora-v3.md`](Scripts/lora/runs/lora-v3.md)) are.
 
 **Other next steps.** A Release build for the speed numbers, real reports instead of synthetic statements,
-a larger test split, the overview and business sections of a report, a comparison with a smaller
+a larger test split, a comparison with a smaller
 model (`gemma3_1B_qat_4bit`), and energy measurements.
 
 ## Documentation

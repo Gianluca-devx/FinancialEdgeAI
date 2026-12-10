@@ -92,6 +92,7 @@ fastlane/test_output
 .claude/
 CLAUDE.local.md
 status.md
+status-archive.md
 CLAUDE.local.md.bak
 
 # Python cache

@@ -29,7 +29,7 @@ without a deadline; it began as an academic challenge.
   that were drawn after its training data was frozen (the unmodified model 12, `lora-v2` 13 and 21 for two seeds), keeps 85 / 90 on the old test, and the gain is far larger than the
   difference between two training runs. One failure is not fixed: a garbled key on one passage. See
   [the LoRA results](#results-the-lora-adapter), [lora-v2](#results-more-varied-training-data-lora-v2),
-  [lora-v3](#results-real-style-distractors-in-the-training-data-lora-v3) and [Next steps](#next-steps).
+  [lora-v3](#results-real-style-distractors-in-the-training-data-lora-v3) and [Where this ends](#where-this-ends).
 - **On whole annual-report PDFs (Phase 2f, a pilot on 5 reports), the model is not yet the right reader of the financial
   statements.** A keyword search finds the statement pages in every report, but on those pages `lora-v3` is correct on 53 to 62% of
   the amounts, under the 70% fixed beforehand, and a simple row matcher in code does better (69 to 78%). The rule fixed before the
@@ -48,6 +48,14 @@ without a deadline; it began as an academic challenge.
   **63%** of the key facts (70% needed; the business section 52%, leaving out segment and product names). Some overviews also run
   a few words too long. The rule fixed beforehand gives "improve"; `lora-v3` is worse on free text, so it would be off for these
   sections. See [the sections](#results-the-overview-and-business-sections-phase-3).
+- **The research track is closed (2026-12-10).**
+  - **On short, clean text the answer is yes:** a specialised 4B model extracts the fields well and runs on the phone.
+  - **On whole annual reports it is not the right reader of the numbers,** and its summaries are safe but thin.
+  - **The phone was never what stopped a run.** The limits came from the model's size and from the choices of what to
+    measure.
+
+  A critical review of the whole project: [`Results/research-review.md`](Results/research-review.md). Product work continues
+  separately; see [Where this ends](#where-this-ends).
 
 ## How the extraction is designed
 
@@ -466,33 +474,42 @@ the prompt, of the test split with its labels, and of the schema. The schema 1 b
 (`mlx-community/Qwen3-4B-4bit`), `mlx-swift-lm` 3.32.3, `mlx-swift` 0.32.3, Xcode 27.1, temperature 0.2,
 `maxTokens` 384, seeds 1, 2, 3.
 
-## Next steps
+## Where this ends
 
-The synthetic task is solved well enough to be measured against real text, which it does not yet cover. What to do next, each a
-new experiment with its own comparison:
+The research track was closed on 2026-12-10, after Phase 3, by the user's decision. The full review is in
+[`Results/research-review.md`](Results/research-review.md).
 
-1. **After the sections' "improve"** ([Phase 3](#results-the-overview-and-business-sections-phase-3)), the choice is the
-   user's:
-   - **Improve:** a second round of prompt changes aimed at the measured misses (the segment and product names, a shorter
-     overview, one more "not stated" example, the locate rule), developed on the 26 known reports and measured on new reports
-     from the user.
-   - **Build anyway:** disclosed as against the rule.
-   - **Stop here:** the app stays with the metrics.
+**What was answered:**
+- **Specialisation works on short, clean text.**
+  - Fully correct: 57 → 85 of 90.
+  - On wording the training never saw: 34 → 77–81 of 90.
+  - On the iPhone: about 11 s per statement and 2.9 GiB, offline.
+- **On real annual reports, a 4B model is not the right reader of the numbers.**
+  - On the statement pages it is correct on 53 to 62% of the amounts; it takes the wrong year column or the row next to the
+    right one.
+  - Rules in code do better on the reports they were written from (81%) but not on new ones (55%).
+  - The overview and business texts rarely invent (1.6%) but leave out about a third of the key facts.
+- **The phone was never what stopped a run.** It limits the model to about 4B parameters.
 
-   PDF statements stopped after [Phase 2h](#results-the-table-reader-second-round-phase-2h). A different design for the rows
-   (code keeps the rows, year columns, unit and sign, and the model chooses among the page's row labels) remains an option
-   that would need new reports.
-2. **More real passages, with stated fields.** Phase 2d is read on 12 fresh passages with no stated field; a larger blind set from other reports (the 17 reports are used up) would measure extraction on real text too.
-3. **A garbled key** is now repaired in the app (Phase 2c) instead of asked again; the cause (the adapter writing it) remains, and constrained
-   decoding would remove it if it becomes available.
-4. **The missed growths and previous-year values** ([`Specs/phase-2e-missed-values.md`](Specs/phase-2e-missed-values.md), stopped after its diagnosis, [`Results/phase-2e-diagnosis.md`](Results/phase-2e-diagnosis.md)): most are in wording the training data does not contain, and both recipes miss them. On the statement pages of the PDF pilot the model missed almost nothing (2 of 135 amounts with PDFKit) but copied previous-year values from the wrong column. The second seeds on test 2 are still not run.
-5. **A sharper hint.** The possible-miss hint is shown (Phase 2c) but is noisy on distractor amounts and blind to percentages and per-share
-   values; a better hint is a new experiment.
-6. **An adapter for the balance sheet call** (the operating cash flow is not the cash balance).
-7. **Three small things to look at,** each a new experiment with its own baseline: the parser could accept
-   `$10.3 billion dollars` (seen in both calls), a growth returned by the model could be checked against the two
-   amounts, and the prompt could say in words that a previous-year field stays null when only the current
-   value is given.
+**Open, never measured:**
+- **A larger model on the same reports,** which would tell how much of the gap is the model's size.
+- **The structured data of the filings:** every 10-K carries its values tagged in XBRL, and the SEC publishes them. The
+  metrics were read from the PDF instead.
+- **Small items left open:**
+  - the second seeds on test 2;
+  - a sharper possible-miss hint;
+  - an adapter for the balance sheet call;
+  - the cause of the garbled key ([Phase 2c](#safeguards-in-the-app-phase-2c) repairs it);
+  - the missed growths of [Phase 2e](Results/phase-2e-diagnosis.md).
+
+**What can be reused:**
+- the app's extraction from pasted text, the parsers and the derivations;
+- the table reader, which never showed a wrong amount;
+- the keyword search for the statement pages;
+- the section prompts and their checker;
+- the evaluation method.
+
+Product work continues separately, planned from the start.
 
 **Practical points.** The adapter was trained with the Python tool `mlx_lm.lora`, which reads the chat `messages`
 format of the dataset directly (the Swift trainer `LoRATrain` reads `{"text": ...}` lines). An adapter only works
@@ -500,9 +517,8 @@ with the base model it was trained on, and it runs unfused in the app (about 10%
 adapters are not committed (`.gitignore` excludes them): the config, the data and the run record
 ([`Scripts/lora/runs/lora-v1.md`](Scripts/lora/runs/lora-v1.md), [`lora-v2.md`](Scripts/lora/runs/lora-v2.md), [`lora-v3.md`](Scripts/lora/runs/lora-v3.md)) are.
 
-**Other next steps.** A Release build for the speed numbers, real reports instead of synthetic statements,
-a larger test split, a comparison with a smaller
-model (`gemma3_1B_qat_4bit`), and energy measurements.
+**Not measured either:** a Release build for the speed numbers, a comparison with a smaller model (`gemma3_1B_qat_4bit`), and
+energy use.
 
 ## Documentation
 

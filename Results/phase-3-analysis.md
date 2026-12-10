@@ -178,3 +178,9 @@ The spec builds the app steps only on "build". The options:
      5 is over 60 words.
    - **What still happens:** the phone timing of step 7 still runs.
 3. **Stop here:** the result stands as measured, and the app stays with the metrics.
+
+**The decision (2026-12-10): stop here.**
+- **Why:** the user closed the research track after a critical review of the whole project
+  ([`research-review.md`](research-review.md)).
+- **What follows:** no improve round is run. The prompts (`Prompts/`) and the checker (`Scripts/sections.py`) stay in the
+  repository; later product work may reuse them under its own spec and its own measurement.

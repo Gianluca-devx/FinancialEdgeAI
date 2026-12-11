@@ -72,3 +72,44 @@ its prompts hash is `eb246e80bd26`.
 - **"Not stated in the text":** 2 answers, one per section, both on the same text. It is the text with no business
   description (the cross-reference index of Phase 3, 0 stated facts in each section). Qwen answered "not stated" on 1 of
   its 6 answers on that text, and its only 2 answers with an invented item came from it.
+
+## Analysis against the rule (step 5, 2026-12-11)
+
+| Clause of rule 1 | Needed | Apple, condition A (42 answers) | Qwen, Phase 3 B (126 answers) |
+|---|---|---|---|
+| Answers with an invented item | at most 5% | **0.0%** (0) | 1.6% (2) |
+| Key facts covered | at least 63.0% | **72.2%** (65 / 90) | 63.0% |
+| Answers in format | at least 87.3% | **83.3%** (35 / 42) | 87.3% |
+| Context-size errors | none | **none** | none |
+
+**Rule 2, "Close," applies.** Apple's model meets three clauses of rule 1 but misses the format clause, by 2 answers: 37
+of 42 would have been needed. As the spec says, the user decides after reading the answers. A prompt step for Apple's model
+can follow, under an amendment.
+
+**What the numbers say:**
+- **It invents less.** No answer has an invented item. On the one text with no business description, it answered "not
+  stated" in both sections, where Qwen invented items in 2 of its 6 answers.
+- **It covers more,** mostly in the business section: 71% against Qwen's 52%. The overview is a little lower: 74% against
+  81%.
+- **Its misses are all length:** 7 answers over the word limit, 3 of them cut at 256 tokens. The text of a long answer still
+  passes the invented check.
+- **Length and coverage, counted together** (not part of the rule): if an answer out of format counts as covering nothing,
+  coverage is 60.0% for Apple and 55.9% for Qwen.
+- **Speed:** on the Mac, Apple's model is about 2.5 times faster. The phone was not measured.
+
+**Limits:**
+- 42 answers, so one answer moves a rate by 2.4 points.
+- One decoding each: greedy for Apple, three seeds at temperature 0.2 for Qwen.
+- Not measured:
+  - claims with no number or name that the text does not support (Phase 3 read them by hand; this spec does not);
+  - Private Cloud Compute, which waits for the entitlement;
+  - the phone's context size and time.
+
+**The options for the user's decision:**
+1. **Adopt Apple's on-device model as it is.** A long answer is shown in full.
+2. **Adopt it, with a length safeguard in code.** For example, a long answer is cut at its last full sentence within the
+   limit. As in Phase 2c, it would be opt-in, shown on screen, and measured on the saved answers, with no new run and no
+   prompt change.
+3. **A prompt step for Apple's model** before deciding. The prompt is developed on Phase 3's 5 development texts, then run
+   once more on the 21 texts, which would be their second reuse.
+4. **Keep Qwen,** or ship with no AI texts.

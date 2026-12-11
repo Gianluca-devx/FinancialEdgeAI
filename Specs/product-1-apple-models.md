@@ -1,6 +1,6 @@
 # Spec: Product 1, Apple's models for the two texts
 
-Status: **APPROVED by the user on 2026-12-11.**
+Status: **APPROVED by the user on 2026-12-11.** **Steps 1 to 5 DONE** (2026-12-11): rule 2, **"Close"** ([`Results/product-1-apple-models.md`](../Results/product-1-apple-models.md)). **GATE of step 5: the user decides.**
 Product track (`status.md`), not a research phase. Follows `Spec-Driven Development.md`. Depends on `v2.9.0`.
 The decisions are mine, each with the alternative, except those marked as the user's.
 

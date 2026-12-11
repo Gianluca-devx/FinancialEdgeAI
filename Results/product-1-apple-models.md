@@ -40,3 +40,35 @@ After this commit, in order:
 1. the run on the 21 texts, written to the private `answers.A.jsonl`;
 2. the checker, with a copy of Phase 3's verdicts (`verdicts.A.json`);
 3. the new flags, listed for the user's verdicts.
+
+## The run (step 4, 2026-12-11)
+
+Before the run, the hashes were checked again and all matched the freeze. The binary was rebuilt from the frozen source, and
+its prompts hash is `eb246e80bd26`.
+
+- **Answers:** 42 written (21 texts × 2 sections), condition A, macOS 27.2.1 (build 26B131).
+- **Errors:** none. No guardrail stop, no refusal, no context-size error.
+- **Prompt tokens, by Apple's count:** 1,301 to 3,027 per call (median 2,976 for overview and 2,964 for business), against
+  a context of 8,192.
+- **Cut at 256 output tokens:** 3, all in the business section.
+- **Mac time per call, median:** 4.3 s for overview (at most 7.3 s) and 5.8 s for business (at most 11.8 s). Qwen's
+  Phase 3 medians were 11.3 s and 12.7 s.
+
+**The checker** (`sections.py check`, unchanged) was run with a copy of Phase 3's verdicts (`verdicts.A.json`):
+
+| Condition A | Answers | In format | Not stated | Flags | With an invented item | Facts covered |
+|---|---|---|---|---|---|---|
+| Overview | 21 | 20 | 1 | 0 | 0 | 25 / 34 |
+| Business | 21 | 15 | 1 | 0 | 0 | 40 / 56 |
+| **Both** | **42** | **35 (83.3%)** | **2** | **0** | **0 (0.0%)** | **65 / 90 (72.2%)** |
+
+- **Flags:** none. Every number and every name in the 42 answers is found in its text, so there was nothing for the gate of
+  step 4 (the user's verdicts) to check.
+- **Out of format:** 7 answers, all too long.
+  - Overview: 1 answer, 72 words (the limit is 60; the prompt asks for 50).
+  - Business: 6 answers. 3 were over 100 words (102, 121 and 141). 3 were cut at 256 tokens: two of them over 100 words
+    (115 and 191) and one at exactly 100. The prompt asks for 85 words; the business median is 81.
+  - Qwen's misses were of the other section: overviews over 60 words.
+- **"Not stated in the text":** 2 answers, one per section, both on the same text. It is the text with no business
+  description (the cross-reference index of Phase 3, 0 stated facts in each section). Qwen answered "not stated" on 1 of
+  its 6 answers on that text, and its only 2 answers with an invented item came from it.

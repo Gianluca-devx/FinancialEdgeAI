@@ -1,0 +1,10 @@
+{
+ "kind": "reports",
+ "from": "made up for Scripts/tests/test_afm_sections.py: no real company, every name and number invented",
+ "texts": [
+  {
+   "id": "fictional-01",
+   "text": "Item 1. Business\nGeneral\nQuillfern Instruments, Inc. designs and sells precision measuring tools for workshops and laboratories. The company is headquartered in Dayton, Ohio, and had about 1,350 employees at the end of the fiscal year.\nSegments\nWe report two segments: Workshop Tools, which sells calipers, gauges and levels through hardware retailers, and Lab Systems, which sells balances and thermal sensors directly to university and hospital laboratories. Our largest customers are national hardware chains, which together accounted for 31% of net sales."
+  }
+ ]
+}

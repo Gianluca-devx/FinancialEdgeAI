@@ -113,3 +113,33 @@ can follow, under an amendment.
 3. **A prompt step for Apple's model** before deciding. The prompt is developed on Phase 3's 5 development texts, then run
    once more on the 21 texts, which would be their second reuse.
 4. **Keep Qwen,** or ship with no AI texts.
+
+## Amendment 1: the length safeguard
+
+### The freeze (written and committed before the safeguard reads the saved answers)
+
+The code below is frozen at the commit that adds this section, after d04d6a1 (`SectionLength` and its 16 tests; 406 Swift
+tests pass on the simulator). It does not change until the measure is done.
+
+| File | sha256 (first 12) |
+|---|---|
+| `FinancialEdgeAI/Services/SectionLength.swift` (the rule) | `cd3b3abd9699` |
+| `Scripts/section_length/main.swift` (the Mac driver) | `c78017fbef83` |
+| `Scripts/section_length.sh` (it builds the driver from the app's own file) | `ed4178925705` |
+| `Scripts/sections.py` (the checker, unchanged) | `b7c50f95b544` |
+
+**The saved inputs,** private and unchanged since step 4:
+
+| File | sha256 (first 12) |
+|---|---|
+| `answers.A.jsonl` (the 42 answers) | `96eb39fd3e8b` |
+| `texts.json` | `20f7c6efd464` |
+| `labels.json` | `39bcb5f7b718` |
+| `verdicts.A.json` (identical to Phase 3's `verdicts.json`, no verdict added) | `4c613e034261` |
+
+**The driver's checks, proven before use** on made-up answers in the scratchpad, not committed:
+- the real driver changed nothing within the limits, wrote the unchanged line byte for byte, and shortened a long answer
+  and a cut one;
+- a copy of the rule that keeps a sentence's unfinished end was stopped by the check of criterion 2, with no output written;
+- a copy that trims white space from an answer within its limit was stopped by the check of criterion 1, with no output
+  written.

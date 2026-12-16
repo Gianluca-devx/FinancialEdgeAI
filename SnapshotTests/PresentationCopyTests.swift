@@ -332,6 +332,21 @@ struct PresentationCopyTests {
         return adviceTerms.filter { lower.contains($0) }
     }
 
+    /// "FY" as a year label ("FY2025", "FY25", "FY 2025"), which the copy never uses; "FYI" is not one.
+    static func usesFY(_ text: String) -> Bool {
+        text.range(of: "\\bFY(?![A-Za-z])", options: .regularExpression) != nil
+    }
+
+    @Test("The FY check catches every form of the label")
+    func fyCheckWorks() {
+        for text in ["FY2025", "FY25", "FY 2025", "Revenue, FY2024: $3.86B", "(FY2025)"] {
+            #expect(Self.usesFY(text), "\(text)")
+        }
+        for text in ["fiscal year 2025", "Annual report 2025", "FYI", "Key numbers \u{00B7} 2025"] {
+            #expect(!Self.usesFY(text), "\(text)")
+        }
+    }
+
     @Test("The advice-word check catches advice and lets the canvas's description through")
     func adviceCheckWorks() {
         #expect(Self.adviceWords(in: "Strong Buy") == ["buy", "strong buy"])
@@ -371,7 +386,7 @@ struct PresentationCopyTests {
         #expect(literals.contains(Copy.Sections.notStatedDetail))
         for text in literals {
             #expect(Self.adviceWords(in: text).isEmpty, "advice wording in: \(text)")
-            #expect(text.range(of: "\\bFY\\b", options: .regularExpression) == nil, "FY in: \(text)")
+            #expect(!Self.usesFY(text), "FY in: \(text)")
         }
     }
 
@@ -381,7 +396,7 @@ struct PresentationCopyTests {
         #expect(strings.count > 500)
         for text in strings {
             #expect(Self.adviceWords(in: text).isEmpty, "advice wording in: \(text)")
-            #expect(text.range(of: "\\bFY\\b", options: .regularExpression) == nil, "FY in: \(text)")
+            #expect(!Self.usesFY(text), "FY in: \(text)")
             #expect(text.range(of: "\\bbad\\b|\\bgood investment\\b", options: [.regularExpression, .caseInsensitive])
                     == nil, "a judgement in: \(text)")
         }

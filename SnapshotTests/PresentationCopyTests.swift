@@ -23,8 +23,32 @@ struct PresentationCopyTests {
             let text = Copy.Numbers.missingReason(reason, key: key)
             #expect(!text.isEmpty)
             #expect(text.hasSuffix("."))
-            #expect(text == Copy.Numbers.missingReason(reason, key: key))
+            #expect(text.first?.isUppercase == true)
             #expect(!text.contains("  "))
+            // Fixed words: no Swift spelling of the case or the key leaks into the sentence.
+            let camelCaseKeys = MetricKey.allCases.map(\.rawValue).filter { $0.contains(where: \.isUppercase) }
+            for leak in ["Optional(", "\\(", "MetricKey", "MissingReason", "notInFiling", "otherCurrency", "inputMissing",
+                         "divisorZero", "negativeEquity"] + camelCaseKeys {
+                #expect(!text.contains(leak), "\(leak) in: \(text)")
+            }
+            // The sentence names what it is about.
+            switch reason {
+            case .notInFiling:
+                #expect(text == "This filing doesn't report \(Copy.Numbers.lowercasedLabel(key)).")
+            case .otherCurrency(let unit):
+                let code = String(unit.prefix { $0 != "/" })
+                #expect(text == "The filing reports this in \(code), not US dollars.")
+            case .inputMissing(let inputs):
+                for input in inputs.isEmpty ? key.inputs : inputs {
+                    #expect(text.contains(Copy.Numbers.lowercasedLabel(input)), "\(input) in: \(text)")
+                }
+                #expect(text.contains("so \(Copy.Numbers.lowercasedLabel(key)) can't be computed."))
+                #expect(text.hasSuffix("The app never estimates a missing number."))
+            case .divisorZero(let divisor):
+                #expect(text == "The filing reports \(Copy.Numbers.lowercasedLabel(divisor)) as zero, so this can't be computed.")
+            case .negativeEquity:
+                #expect(text == "Shareholders' equity is below zero, so this ratio has no meaning.")
+            }
             let label = Copy.Numbers.missingLabel(reason)
             switch reason {
             case .notInFiling, .otherCurrency, .inputMissing: #expect(label == "Not reported")
@@ -51,6 +75,11 @@ struct PresentationCopyTests {
                 == "The filing reports this in CAD, not US dollars.")
         #expect(Copy.Numbers.missingReason(.otherCurrency("EUR/shares"), key: .epsDiluted)
                 == "The filing reports this in EUR, not US dollars.")
+        // A unit with no code before the slash never leaves a gap in the sentence.
+        for unit in ["", "/shares", " /shares"] {
+            #expect(Copy.Numbers.missingReason(.otherCurrency(unit), key: .revenue)
+                    == "The filing reports this in another currency, not US dollars.")
+        }
         #expect(Copy.Numbers.missingReason(.inputMissing([.operatingCashFlow, .capitalSpending]), key: .freeCashFlow)
                 == "This filing doesn't report operating cash flow or capital spending, so free cash flow can't be "
                 + "computed. The app never estimates a missing number.")
@@ -168,6 +197,41 @@ struct PresentationCopyTests {
         // The one date the app shows in the device's time zone, savedAt, follows the zone passed in.
         let savedAt = ISO8601DateFormatter().date(from: "2026-02-24T05:00:00Z")!
         #expect(SnapshotPresenter.savedDate(savedAt, timeZone: losAngeles, now: savedAt) == "Feb 23")
+    }
+
+    @Test("The app's date path ignores the device's time zone")
+    func datesIgnoreDeviceZone() throws {
+        // The first and the last second of the same UTC day must both read that day. A formatter that followed the
+        // device's zone moves one of the two into another day on any device whose zone is not UTC: the last second
+        // east of UTC (this Mac and its simulators are in Central Europe), the first second west of it (a US user).
+        // No process-wide default zone is changed, so tests that run in parallel are not affected.
+        let first = try #require(SECDate.parse("2026-02-24"))
+        let last = first.addingTimeInterval(86_399)
+        let device = TimeZone.current
+        var deviceCalendar = Calendar(identifier: .gregorian)
+        deviceCalendar.timeZone = device
+        if device.secondsFromGMT(for: first) != 0 {
+            // The trap is real on this device: the two instants fall on different local days.
+            #expect(deviceCalendar.component(.day, from: first) != deviceCalendar.component(.day, from: last))
+        }
+        let unitedStates = [TimeZone(identifier: "America/Los_Angeles")!, TimeZone(identifier: "America/New_York")!]
+        for zone in unitedStates {
+            let naive = first.formatted(Date.FormatStyle(date: .abbreviated, time: .omitted,
+                                                         locale: Locale(identifier: "en_US"), timeZone: zone))
+            #expect(naive == "Feb 23, 2026", "a device-zone formatter in \(zone.identifier)")
+        }
+        for instant in [first, last] {
+            #expect(SECDate.format(instant) == "Feb 24, 2026")
+            #expect(Copy.SnapshotScreen.reportLine(fiscalYear: 2025, filed: instant)
+                    == "Annual report 2025 \u{00B7} filed Feb 24, 2026")
+            #expect(Copy.SnapshotScreen.footerFiling(form: "10-K", fiscalYear: 2025, filed: instant)
+                    == "Form 10-K \u{00B7} fiscal year 2025 \u{00B7} filed Feb 24, 2026")
+            #expect(Copy.Detail.instant(instant) == "On Feb 24, 2026")
+            #expect(Copy.Detail.revised(form: "10-K/A", filed: instant) == "Revised in Form 10-K/A filed Feb 24, 2026")
+            #expect(Copy.Detail.period(start: instant, end: instant) == "Feb 24, 2026 \u{2013} Feb 24, 2026")
+        }
+        let header = SnapshotPresenter.header(for: S.snapshot(), isSaved: false)
+        #expect(header.reportLine == "Annual report 2025 \u{00B7} filed Feb 24, 2026")
     }
 
     @Test("The fiscal-year label fallback reads a report date of 2023-01-01 as 2023")

@@ -271,10 +271,14 @@ nonisolated enum Copy {
             }
         }
 
-        /// "CAD" from "CAD" or "CAD/shares".
+        /// Said of a unit with no currency code in front ("", "/shares").
+        static let anotherCurrency = "another currency"
+
+        /// "CAD" from "CAD" or "CAD/shares"; "another currency" when no code comes before the slash.
         private static func currencyCode(_ unit: String) -> String {
-            let code = unit.split(separator: "/").first.map(String.init) ?? unit
-            return code.isEmpty ? unit : code
+            let code = unit.split(separator: "/", maxSplits: 1, omittingEmptySubsequences: false).first
+                .map { $0.trimmingCharacters(in: .whitespaces) } ?? ""
+            return code.isEmpty ? anotherCurrency : code
         }
     }
 
@@ -468,7 +472,7 @@ nonisolated enum Copy {
             Sections.writing, Sections.aiNote, Sections.aiNoteShortened, Sections.notStatedTitle, Sections.notStatedDetail,
             Sections.openingLines, Sections.descriptionNotFound, Sections.failed, Sections.notWrittenYet,
             Numbers.better, Numbers.worse, Numbers.computedSubtitle, Numbers.basicSubtitle, Numbers.restrictedCashSubtitle,
-            Numbers.notReported, Numbers.notAvailable, Numbers.computedWord, Numbers.basicWord,
+            Numbers.notReported, Numbers.notAvailable, Numbers.computedWord, Numbers.basicWord, Numbers.anotherCurrency,
             Detail.sourceHeading, Detail.reportLabel, Detail.periodLabel, Detail.exactValueLabel,
             Detail.restrictedCash, Detail.basicEPS, Detail.historyBreak, Detail.notAvailableSlot,
             Saved.title, Saved.emptyTitle, Saved.emptyMessage, Saved.emptyAction, Saved.delete,

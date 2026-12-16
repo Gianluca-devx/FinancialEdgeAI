@@ -163,14 +163,33 @@ struct PresentationChangeCalculatorTests {
         }
     }
 
+    /// Spec D4, "Direction", written out here so that a wrong direction in `MetricKey+Info` fails the test (the test
+    /// must not read the table it checks).
+    static let specDirections: [MetricKey: MetricDirection] = [
+        .revenue: .higherIsBetter, .operatingIncome: .higherIsBetter, .netIncome: .higherIsBetter,
+        .epsDiluted: .higherIsBetter, .operatingCashFlow: .higherIsBetter, .freeCashFlow: .higherIsBetter,
+        .operatingMargin: .higherIsBetter, .netMargin: .higherIsBetter, .currentRatio: .higherIsBetter,
+        .interestCoverage: .higherIsBetter, .shareholdersEquity: .higherIsBetter,
+        .debtToEquity: .lowerIsBetter, .totalDebt: .lowerIsBetter,
+        .cash: .neutral, .capitalSpending: .neutral, .interestExpense: .neutral, .currentAssets: .neutral,
+        .currentLiabilities: .neutral,
+    ]
+
+    @Test("The spec's direction table covers every metric once")
+    func directionTable() {
+        #expect(Set(Self.specDirections.keys) == Set(MetricKey.allCases))
+    }
+
     @Test("The tone follows the metric's direction", arguments: MetricKey.allCases)
-    func tonesPerDirection(key: MetricKey) {
+    func tonesPerDirection(key: MetricKey) throws {
+        let direction = try #require(Self.specDirections[key])
+        #expect(key.direction == direction, "\(key) has the direction \(key.direction), the spec says \(direction)")
         let (high, low) = Self.rise(key.valueKind)
         let up = ChangeCalculator.change(for: key, current: high, previous: low, previousYear: 2024)
         let down = ChangeCalculator.change(for: key, current: low, previous: high, previousYear: 2024)
         #expect(up.arrow == .up)
         #expect(down.arrow == .down)
-        switch key.direction {
+        switch direction {
         case .higherIsBetter:
             #expect(up.tone == .better && up.word == "Better")
             #expect(down.tone == .worse && down.word == "Worse")

@@ -143,3 +143,36 @@ tests pass on the simulator). It does not change until the measure is done.
 - a copy of the rule that keeps a sentence's unfinished end was stopped by the check of criterion 2, with no output written;
 - a copy that trims white space from an answer within its limit was stopped by the check of criterion 1, with no output
   written.
+
+### The measure (2026-12-16, after the freeze above)
+
+Before the measure, the hashes were checked again and all matched the freeze. The driver, built from the app's own file,
+read the private `answers.A.jsonl` and wrote the private `answers.A.short.jsonl`. `sections.py check`, unchanged, scored
+the new file with Phase 3's labels and verdicts.
+
+**What the safeguard did:**
+
+| Section | Answers | Unchanged | Shortened (words dropped) | Too long |
+|---|---|---|---|---|
+| Overview | 21 | 20 | 1 (37) | 0 |
+| Business | 21 | 15 | 6 (306) | 0 |
+
+The 7 shortened answers are exactly the 7 that were out of format:
+- overview: 72 words became 35;
+- business, the 3 over 100 words: 102 became 55, 121 became 95, 141 became 94;
+- business, the 3 cut at 256 tokens: 100 became 32, 115 became 98, 191 became 90.
+
+**The criteria:**
+
+| Criterion | Needed | Result |
+|---|---|---|
+| 1. The answers in format are unchanged | all 35, byte for byte | **35 of 35** lines byte-identical |
+| 2. Each shortened answer is an opening, ends with a full sentence, and fits its limit | all | **7 of 7** (the driver's check, and the checker finds no format problem) |
+| 3a. Answers in format | at least 87.3% (37) | **100%** (42 of 42) |
+| 3b. Answers with an invented item | at most 5% | **0%** (0 of 42; no flag) |
+| 3c. Key facts covered | at least 63.0% (57 of 90) | **66.7%** (60 of 90) |
+
+**Coverage by section:**
+- the overview is unchanged at 25 of 34 (73.5%);
+- the business went from 40 to 35 of 56 (from 71.4% to 62.5%): the shortening dropped 5 covered facts. Qwen's business
+  coverage was 52%.

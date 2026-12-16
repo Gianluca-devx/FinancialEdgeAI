@@ -40,18 +40,18 @@ struct MetricEnginePeriodsTests {
         #expect(result.previousMissing == nil)
         #expect(result.history.map(\.fiscalYear) == [2021, 2022, 2023, 2024, 2025])
         #expect(result.history.map(\.value) == [320, 350, 380, 410, 450])
-        #expect(result.history.map(\.periodEnd) == (2021...2025).map { day("\($0)-12-31") })
+        #expect(result.history.map(\.periodEnd) == (2021...2025).map { secDay("\($0)-12-31") })
         #expect(!result.historyBroken)
         #expect(result.source == MetricSource(tags: [revenue], accession: a.accession, form: "10-K",
-                                              filed: day("2026-02-24"), periodStart: day("2025-01-01"),
-                                              periodEnd: day("2025-12-31")))
+                                              filed: secDay("2026-02-24"), periodStart: secDay("2025-01-01"),
+                                              periodEnd: secDay("2025-12-31")))
     }
 
     @Test("The current period is within ±3 days of the report date: ±3 kept, ±4 not",
           arguments: [(-3, true), (3, true), (-4, false), (4, false)])
     func currentWindow(offset: Int, kept: Bool) {
         var facts = FactsBuilder()
-        facts.add(revenue, a.year(day(Northvale.reportDate, plus: offset), 500))
+        facts.add(revenue, a.year(secDay(Northvale.reportDate, plus: offset), 500))
         let result = Northvale.metric(.revenue, facts)
         if kept {
             #expect(result.current == 500)
@@ -75,7 +75,7 @@ struct MetricEnginePeriodsTests {
     func earlierWindows(k: Int, daysBefore: Int, kept: Bool) {
         var facts = FactsBuilder()
         // One filing holds both values, so the link rule always holds and only the window decides.
-        facts.add(revenue, a.year("2025-12-31", 500), a.year(day(Northvale.reportDate, plus: -daysBefore), 100))
+        facts.add(revenue, a.year("2025-12-31", 500), a.year(secDay(Northvale.reportDate, plus: -daysBefore), 100))
         let result = Northvale.metric(.revenue, facts)
         #expect(result.current == 500)
         #expect(Northvale.years(result)[2025 - k] == (kept ? 100 : nil))
@@ -87,10 +87,10 @@ struct MetricEnginePeriodsTests {
         let amendment = TestFiling.tenK(2025, form: "10-K/A", sequence: 20, filed: "2026-06-01")
         var facts = FactsBuilder()
         facts.add(revenue, a.year("2025-12-31", 500), a.year("2024-12-31", 450),
-                  amendment.year(day("2025-12-31", plus: -371), 999))
+                  amendment.year(secDay("2025-12-31", plus: -371), 999))
         let result = Northvale.metric(.revenue, facts)
         #expect(result.previous == 450)
-        #expect(result.history.map(\.periodEnd) == [day("2024-12-31"), day("2025-12-31")])
+        #expect(result.history.map(\.periodEnd) == [secDay("2024-12-31"), secDay("2025-12-31")])
     }
 }
 
@@ -101,8 +101,8 @@ struct MetricEngineYearsTests {
 
     /// A 10-K for `fy` filed in November, as a September filer's would be.
     private static func septemberFiling(_ fy: Int) -> TestFiling {
-        TestFiling(accession: String(format: "0007654321-%02d-000005", fy % 100), fy: fy, form: "10-K",
-                   filed: day("\(fy)-11-07"))
+        TestFiling(accession: String(format: "0009900202-%02d-000005", fy % 100), fy: fy, form: "10-K",
+                   filed: secDay("\(fy)-11-07"))
     }
 
     @Test("52 and 53-week years: 363 and 370-day durations and drifting year ends all count")
@@ -124,14 +124,14 @@ struct MetricEngineYearsTests {
         }
         let latest = Self.septemberFiling(2025)
         let report = Northvale.report(facts, filing: latest, reportDate: "2025-09-27")
-        let result = report.metrics[0]
+        let result = Northvale.metric(.revenue, in: report)
 
         #expect(report.fiscalYear == 2025)
         #expect(result.current == 260)
         #expect(result.history.map(\.fiscalYear) == [2021, 2022, 2023, 2024, 2025])
         #expect(result.history.map(\.value) == [210, 220, 240, 250, 260])
         #expect(result.history.map(\.periodEnd) == ["2021-09-25", "2022-09-24", "2023-09-30", "2024-09-28",
-                                                    "2025-09-27"].map { day($0) })
+                                                    "2025-09-27"].map { secDay($0) })
         #expect(!result.historyBroken)
     }
 
@@ -154,13 +154,13 @@ struct MetricEngineYearsTests {
         }
         let latest = TestFiling.tenK(2025, filed: "2026-03-01")
         let report = Northvale.report(facts, filing: latest, reportDate: "2026-01-03")
-        let result = report.metrics[0]
+        let result = Northvale.metric(.revenue, in: report)
 
         #expect(report.fiscalYear == 2025)
         #expect(result.current == 750)
         #expect(result.history.map(\.fiscalYear) == [2021, 2022, 2023, 2024, 2025])
         #expect(result.history.map(\.value) == [610, 640, 660, 700, 750])
-        #expect(result.history.first?.periodEnd == day("2022-01-01"))
+        #expect(result.history.first?.periodEnd == secDay("2022-01-01"))
     }
 
     @Test("A missing middle year leaves a gap; the next year found links to the nearest kept one")
@@ -189,7 +189,7 @@ struct MetricEngineYearsTests {
         }
         let latest = TestFiling.tenK(2025, filed: "2026-03-20")
         let report = Northvale.report(facts, filing: latest, reportDate: "2026-01-31")
-        let result = report.metrics[0]
+        let result = Northvale.metric(.revenue, in: report)
 
         #expect(report.fiscalYear == 2025)
         #expect(result.history.map(\.fiscalYear) == [2021, 2022, 2023, 2024, 2025])
@@ -197,7 +197,7 @@ struct MetricEngineYearsTests {
         // The prior year's entry is the 2025 filing's comparative: its own fy is 2025, its label 2024.
         let prior = facts.facts.usGaap[revenue]?["USD"]?.first { $0.accession == latest.accession && $0.value == 1240 }
         #expect(prior?.fiscalYear == 2025)
-        #expect(result.history[3].fiscalYear == 2024)
+        #expect(result.history.first { $0.value == 1240 }?.fiscalYear == 2024)
     }
 
     @Test("The label is the most common fy among the filing's entries")
@@ -215,7 +215,7 @@ struct MetricEngineYearsTests {
         facts.add(revenue, filing.year("2022-01-01", 70), filing.year("2023-01-01", 80))
         let report = Northvale.report(facts, filing: filing, reportDate: "2023-01-01")
         #expect(report.fiscalYear == 2023)
-        #expect(report.metrics[0].history.map(\.fiscalYear) == [2022, 2023])
+        #expect(Northvale.metric(.revenue, in: report).history.map(\.fiscalYear) == [2022, 2023])
     }
 }
 
@@ -227,13 +227,13 @@ struct MetricEngineFormsTests {
     @Test("An annual-length entry from a 10-Q, 8-K or S-1 is ignored, even when filed later",
           arguments: ["10-Q", "8-K", "S-1"])
     func otherFormsIgnored(form: String) {
-        let other = TestFiling(accession: "0001234567-26-000030", fy: 2025, form: form, filed: day("2026-05-01"))
+        let other = TestFiling(accession: "0009900201-26-000030", fy: 2025, form: form, filed: secDay("2026-05-01"))
         var facts = FactsBuilder()
         facts.add(revenue, a.year("2025-12-31", 500), a.year("2024-12-31", 450),
                   other.year("2025-12-31", 999), other.year("2024-12-31", 888))
         facts.add("AssetsCurrent", a.instant("2025-12-31", 90), other.instant("2025-12-31", 99))
         let report = Northvale.report(facts)
-        let result = report.metrics[0]
+        let result = Northvale.metric(.revenue, in: report)
         #expect(result.current == 500)
         #expect(result.previous == 450)
         #expect(result.source?.accession == a.accession)
@@ -242,7 +242,7 @@ struct MetricEngineFormsTests {
 
     @Test("A metric found only in another form is not in the filing", arguments: ["10-Q", "8-K", "S-1"])
     func otherFormOnly(form: String) {
-        let other = TestFiling(accession: "0001234567-26-000030", fy: 2025, form: form, filed: day("2026-05-01"))
+        let other = TestFiling(accession: "0009900201-26-000030", fy: 2025, form: form, filed: secDay("2026-05-01"))
         var facts = FactsBuilder()
         facts.add(revenue, other.year("2025-12-31", 999))
         let result = Northvale.metric(.revenue, facts)
@@ -330,7 +330,8 @@ struct MetricEngineUnitsTests {
 
     @Test("otherCurrency needs an entry that passes rules 1, 2 and 4", arguments: ["10-Q form", "quarter", "prior year"])
     func otherCurrencyNeedsQualifyingEntry(failing: String) {
-        let quarterly = TestFiling(accession: "0001234567-26-000030", fy: 2025, form: "10-Q", filed: day("2026-05-01"))
+        let quarterly = TestFiling(accession: "0009900201-26-000030", fy: 2025, form: "10-Q",
+                                   filed: secDay("2026-05-01"))
         let entry = switch failing {
         case "10-Q form": quarterly.year("2025-12-31", 640)
         case "quarter": a.duration("2025-12-31", days: 91, 160)
@@ -453,7 +454,7 @@ struct MetricEngineLatestFiledTests {
         #expect(result.previous == 450)
         #expect(result.source?.accession == amendment.accession)
         #expect(result.source?.form == "10-K/A")
-        #expect(result.source?.filed == day("2026-05-15"))
+        #expect(result.source?.filed == secDay("2026-05-15"))
     }
 
     @Test("The prior year: the later filing's restated comparative wins over the older filing's value",
@@ -468,7 +469,7 @@ struct MetricEngineLatestFiledTests {
 
     @Test("A tie on the filed date goes to the latest 10-K's accession")
     func tieGoesToFilingAccession() {
-        let sameDay = TestFiling(accession: "0001234567-26-000015", fy: 2025, form: "10-K/A", filed: a.filed)
+        let sameDay = TestFiling(accession: "0009900201-26-000015", fy: 2025, form: "10-K/A", filed: a.filed)
         var facts = FactsBuilder()
         facts.add(revenue, sameDay.year("2025-12-31", 505), a.year("2025-12-31", 500))
         let result = Northvale.metric(.revenue, facts)
@@ -478,8 +479,10 @@ struct MetricEngineLatestFiledTests {
 
     @Test("A tie with neither from the latest 10-K goes to the first in file order")
     func tieGoesToFirstInFile() {
-        let first = TestFiling(accession: "0001234567-26-000021", fy: 2025, form: "10-K/A", filed: day("2026-05-01"))
-        let second = TestFiling(accession: "0001234567-26-000022", fy: 2025, form: "10-K/A", filed: day("2026-05-01"))
+        let first = TestFiling(accession: "0009900201-26-000021", fy: 2025, form: "10-K/A",
+                               filed: secDay("2026-05-01"))
+        let second = TestFiling(accession: "0009900201-26-000022", fy: 2025, form: "10-K/A",
+                                filed: secDay("2026-05-01"))
         var facts = FactsBuilder()
         facts.add(revenue, a.year("2025-12-31", 500), first.year("2025-12-31", 510), second.year("2025-12-31", 515))
         #expect(Northvale.metric(.revenue, facts).current == 510)
@@ -518,6 +521,21 @@ struct MetricEngineLinkTests {
 
         #expect(result.history.map(\.fiscalYear) == [2023, 2024, 2025])
         #expect(result.history.map(\.value) == [650, 700, 800])
+        #expect(result.historyBroken)
+    }
+
+    @Test("The history stops at the first year that fails, even when an older year would link again")
+    func stopsAtFirstFailure() {
+        var facts = FactsBuilder()
+        // 2023 comes only from the 2024 10-K, whose 2024 value (440) disagrees with the one used (450): the link
+        // fails there. The latest 10-K also tags 2022, which would link again by its accession; it is not kept.
+        facts.add(revenue, a.year("2025-12-31", 500), a.year("2024-12-31", 450), a.year("2022-12-31", 380),
+                  b.year("2023-12-31", 400), b.year("2024-12-31", 440))
+        let result = Northvale.metric(.revenue, facts)
+
+        #expect(result.previous == 450)
+        #expect(result.history.map(\.fiscalYear) == [2024, 2025])
+        #expect(result.history.map(\.value) == [450, 500])
         #expect(result.historyBroken)
     }
 
@@ -640,7 +658,7 @@ struct MetricEngineTotalDebtTests {
         #expect(result.previous == 650)
         #expect(result.source?.tags == [Debt.longTermDebt])
         #expect(result.source?.periodStart == nil)
-        #expect(result.source?.periodEnd == day("2025-12-31"))
+        #expect(result.source?.periodEnd == secDay("2025-12-31"))
     }
 
     @Test("Branch 3: LongTermDebtNoncurrent plus LongTermDebtCurrent")
@@ -709,6 +727,21 @@ struct MetricEngineTotalDebtTests {
         #expect(result.previous == 680)
     }
 
+    @Test("For the prior year the composite branch of the current value comes first, before an earlier branch")
+    func currentBranchFirst() {
+        let result = Self.debt { facts in
+            facts.history(Debt.noncurrent, [2024: 560, 2025: 600], instant: true)
+            facts.history(Debt.currentPortion, [2024: 70, 2025: 80], instant: true)
+            // An older filing's LongTermDebt for 2024: an earlier branch of the chain, with no current value.
+            facts.add(Debt.longTermDebt, b.instant("2024-12-31", 640))
+        }
+        #expect(result.current == 680)
+        #expect(result.previous == 630)
+        #expect(result.source?.tags == [Debt.noncurrent, Debt.currentPortion])
+        #expect(result.history.map(\.value) == [630, 680])
+        #expect(!result.historyBroken)
+    }
+
     @Test("The history link uses the long-term part, not the total")
     func linkUsesLongTermPart() {
         let result = Self.debt { facts in
@@ -743,7 +776,7 @@ struct MetricEngineReportTests {
         var facts = FactsBuilder()
         facts.add(revenue, a.year("2025-12-31", 450))
         let report = Northvale.report(facts)
-        let result = report.metrics[0]
+        let result = Northvale.metric(.revenue, in: report)
         #expect(result.previous == nil)
         #expect(result.previousMissing == .notInFiling)
         let missing = report.metrics.first { $0.key == .netIncome }
@@ -760,5 +793,67 @@ struct MetricEngineReportTests {
             #expect(result.history.isEmpty)
             #expect(result.missing == (result.isComputed ? .inputMissing(result.key.inputs) : .notInFiling))
         }
+    }
+}
+
+// MARK: - The tag chains of D4
+
+@Suite("MetricEngine: the tag chains of D4")
+struct MetricEngineChainsTests {
+
+    /// The D4 table, written out by hand: each reported metric's chain, in order.
+    static let table: [MetricKey: [String]] = [
+        .revenue: ["Revenues", "RevenueFromContractWithCustomerExcludingAssessedTax",
+                   "RevenueFromContractWithCustomerIncludingAssessedTax", "SalesRevenueNet", "SalesRevenueGoodsNet",
+                   "SalesRevenueServicesNet", "RevenuesNetOfInterestExpense"],
+        .operatingIncome: ["OperatingIncomeLoss"],
+        .netIncome: ["NetIncomeLoss", "NetIncomeLossAvailableToCommonStockholdersBasic", "ProfitLoss"],
+        .epsDiluted: ["EarningsPerShareDiluted", "EarningsPerShareBasicAndDiluted", "EarningsPerShareBasic"],
+        .operatingCashFlow: ["NetCashProvidedByUsedInOperatingActivities",
+                             "NetCashProvidedByUsedInOperatingActivitiesContinuingOperations"],
+        .capitalSpending: ["PaymentsToAcquirePropertyPlantAndEquipment", "PaymentsToAcquireProductiveAssets",
+                           "PaymentsForCapitalImprovements", "PaymentsToAcquireOtherPropertyPlantAndEquipment",
+                           "PaymentsToAcquireOilAndGasPropertyAndEquipment"],
+        .interestExpense: ["InterestExpense", "InterestExpenseNonoperating", "InterestExpenseDebt",
+                           "InterestAndDebtExpense", "InterestExpenseOperating"],
+        .cash: ["CashAndCashEquivalentsAtCarryingValue", "Cash",
+                "CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents"],
+        .currentAssets: ["AssetsCurrent"],
+        .currentLiabilities: ["LiabilitiesCurrent"],
+        .shareholdersEquity: ["StockholdersEquity",
+                              "StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest"],
+    ]
+
+    /// Every (metric, tag) pair of the table.
+    static let pairs: [(MetricKey, String)] = table.sorted { $0.key.rawValue < $1.key.rawValue }
+        .flatMap { key, tags in tags.map { (key, $0) } }
+
+    @Test("The catalog's chains are the D4 table, in order; total debt is a composite and computed metrics have none")
+    func chainsMatchTable() {
+        for key in MetricKey.allCases {
+            #expect(MetricCatalog.chain(for: key) == (Self.table[key] ?? []), "\(key)")
+        }
+        #expect(MetricCatalog.TotalDebt.branches == [["DebtLongtermAndShorttermCombinedAmount"], ["LongTermDebt"],
+                                                     ["LongTermDebtNoncurrent", "LongTermDebtCurrent"]])
+        #expect(MetricCatalog.TotalDebt.shortTermBorrowings == "ShortTermBorrowings")
+        #expect(MetricCatalog.TotalDebt.commercialPaper == "CommercialPaper")
+        #expect(MetricCatalog.epsKind(of: "EarningsPerShareDiluted") == .diluted)
+        #expect(MetricCatalog.epsKind(of: "EarningsPerShareBasicAndDiluted") == .diluted)
+        #expect(MetricCatalog.epsKind(of: "EarningsPerShareBasic") == .basic)
+        #expect(MetricCatalog.epsKind(of: "Revenues") == nil)
+        #expect(MetricCatalog.annualForms == ["10-K", "10-K/A", "10-KT", "10-KT/A"])
+    }
+
+    @Test("Each tag of each chain is read on its own", arguments: pairs)
+    func eachTagRead(key: MetricKey, tag: String) {
+        let perShare = key == .epsDiluted
+        let value = perShare ? 1.25 : 75.0
+        let entry = key.isDuration ? a.year("2025-12-31", value) : a.instant("2025-12-31", value)
+        var facts = FactsBuilder()
+        facts.add(tag, unit: perShare ? "USD/shares" : "USD", entry)
+        let result = Northvale.metric(key, facts)
+        #expect(result.current == value)
+        #expect(result.source?.tags == [tag])
+        #expect(result.source?.accession == a.accession)
     }
 }

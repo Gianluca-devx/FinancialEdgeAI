@@ -34,10 +34,11 @@ nonisolated enum MetricCalculator {
         return MetricKey.computed.map { result(for: $0, inputs: byKey) }
     }
 
-    /// One computed metric from its two inputs (`MetricKey.inputs`).
+    /// One computed metric from its two inputs (`MetricKey.inputs`). A key with no inputs (a reported metric) gives
+    /// no value rather than a crash.
     static func result(for key: MetricKey, inputs: [MetricKey: MetricResult]) -> MetricResult {
-        let first = inputs[key.inputs[0]]
-        let second = inputs[key.inputs[1]]
+        let first = key.inputs.first.flatMap { inputs[$0] }
+        let second = key.inputs.dropFirst().first.flatMap { inputs[$0] }
         let current = compute(key, first?.current, second?.current)
         let previous = compute(key, first?.previous, second?.previous)
 

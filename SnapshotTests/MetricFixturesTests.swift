@@ -4,7 +4,7 @@
 //
 //  Builders for made-up companyfacts in the SEC's shape, used by the MetricEngine and MetricCalculator tests, and a
 //  check that they build what the SEC's format implies. Every company, accession and number here is made up
-//  (Northvale Instruments, CIK 1234567).
+//  (Northvale Instruments, CIK 9900201, a number the SEC has not assigned).
 //
 
 import Foundation
@@ -12,14 +12,14 @@ import Foundation
 import Testing
 
 /// "yyyy-MM-dd" to a UTC date; the tests' dates are always valid.
-nonisolated func day(_ string: String) -> Date {
+nonisolated func secDay(_ string: String) -> Date {
     guard let date = SECDate.parse(string) else { fatalError("Bad test date \(string)") }
     return date
 }
 
 /// `date` moved by whole days.
-nonisolated func day(_ string: String, plus days: Int) -> Date {
-    SECDate.calendar.date(byAdding: .day, value: days, to: day(string))!
+nonisolated func secDay(_ string: String, plus days: Int) -> Date {
+    SECDate.calendar.date(byAdding: .day, value: days, to: secDay(string))!
 }
 
 /// A made-up filing of Northvale Instruments: its accession, its `fy`, its form and the day it was filed.
@@ -32,8 +32,8 @@ nonisolated struct TestFiling: Sendable {
     /// The annual report for fiscal year `fy`, filed Feb 24 of the next year unless given.
     /// `sequence` tells apart several filings of one year (an amendment, a 10-Q).
     static func tenK(_ fy: Int, form: String = "10-K", sequence: Int = 10, filed: String? = nil) -> TestFiling {
-        TestFiling(accession: String(format: "0001234567-%02d-%06d", (fy + 1) % 100, sequence), fy: fy, form: form,
-                   filed: day(filed ?? "\(fy + 1)-02-24"))
+        TestFiling(accession: String(format: "0009900201-%02d-%06d", (fy + 1) % 100, sequence), fy: fy, form: form,
+                   filed: secDay(filed ?? "\(fy + 1)-02-24"))
     }
 
     /// The same filing with another `fy` (nil: no `fy`).
@@ -42,7 +42,7 @@ nonisolated struct TestFiling: Sendable {
     }
 
     /// An annual duration entry: from the day after the same date one year earlier to `end`.
-    func year(_ end: String, _ value: Double) -> FactEntry { year(day(end), value) }
+    func year(_ end: String, _ value: Double) -> FactEntry { year(secDay(end), value) }
 
     func year(_ end: Date, _ value: Double) -> FactEntry {
         let start = SECDate.calendar.date(byAdding: DateComponents(year: -1, day: 1), to: end)!
@@ -52,25 +52,25 @@ nonisolated struct TestFiling: Sendable {
 
     /// A duration entry of exactly `days` days ending on `end`.
     func duration(_ end: String, days: Int, _ value: Double) -> FactEntry {
-        FactEntry(start: day(end, plus: -days), end: day(end), value: value, accession: accession, fiscalYear: fy,
+        FactEntry(start: secDay(end, plus: -days), end: secDay(end), value: value, accession: accession, fiscalYear: fy,
                   fiscalPeriod: days < 300 ? "Q4" : "FY", form: form, filed: filed)
     }
 
     /// A duration entry with explicit dates (52 and 53-week years).
     func duration(from start: String, to end: String, _ value: Double) -> FactEntry {
-        FactEntry(start: day(start), end: day(end), value: value, accession: accession, fiscalYear: fy,
+        FactEntry(start: secDay(start), end: secDay(end), value: value, accession: accession, fiscalYear: fy,
                   fiscalPeriod: "FY", form: form, filed: filed)
     }
 
     /// An instant entry (no `start`).
     func instant(_ end: String, _ value: Double) -> FactEntry {
-        FactEntry(start: nil, end: day(end), value: value, accession: accession, fiscalYear: fy, fiscalPeriod: "FY",
+        FactEntry(start: nil, end: secDay(end), value: value, accession: accession, fiscalYear: fy, fiscalPeriod: "FY",
                   form: form, filed: filed)
     }
 
     /// The filing as the submissions file gives it, for `MetricEngine.report`.
     func annualFiling(reportDate: String) -> AnnualFiling {
-        AnnualFiling(form: form, accession: accession, filingDate: filed, reportDate: day(reportDate),
+        AnnualFiling(form: form, accession: accession, filingDate: filed, reportDate: secDay(reportDate),
                      primaryDocument: "nvli-\(reportDate.replacingOccurrences(of: "-", with: "")).htm", isXBRL: true)
     }
 }
@@ -112,9 +112,17 @@ nonisolated enum Northvale {
 
     static func metric(_ key: MetricKey, _ builder: FactsBuilder, filing: TestFiling = latest,
                        reportDate: String = reportDate) -> MetricResult {
-        let report = report(builder, filing: filing, reportDate: reportDate)
-        guard let result = report.metrics.first(where: { $0.key == key }) else { fatalError("No \(key)") }
-        return result
+        metric(key, in: report(builder, filing: filing, reportDate: reportDate))
+    }
+
+    /// The report's result for `key`. A missing one records a test failure and gives an empty result, so a broken
+    /// engine fails the test instead of crashing the test host.
+    static func metric(_ key: MetricKey, in report: MetricReport) -> MetricResult {
+        if let result = report.metrics.first(where: { $0.key == key }) { return result }
+        Issue.record("The report has no \(key)")
+        return MetricResult(key: key, current: nil, previous: nil, missing: nil, previousMissing: nil,
+                            isComputed: key.isComputed, isBasicEPS: false, includesRestrictedCash: false, source: nil,
+                            history: [], historyBroken: false)
     }
 
     /// Fiscal year -> value of a result's history.
@@ -129,7 +137,7 @@ struct MetricFixturesTests {
     @Test("An annual entry runs from the day after the year-earlier date, 364 or 365 days")
     func annualEntries() throws {
         let entry = TestFiling.tenK(2025).year("2025-12-31", 1)
-        #expect(entry.start == day("2025-01-01"))
+        #expect(entry.start == secDay("2025-01-01"))
         #expect(SECDate.days(from: try #require(entry.start), to: entry.end) == 364)
         let leap = TestFiling.tenK(2024).year("2024-12-31", 1)
         #expect(SECDate.days(from: try #require(leap.start), to: leap.end) == 365)
@@ -137,10 +145,10 @@ struct MetricFixturesTests {
 
     @Test("Accessions have the SEC's shape and differ by year and sequence")
     func accessions() {
-        #expect(TestFiling.tenK(2025).accession == "0001234567-26-000010")
-        #expect(TestFiling.tenK(2025, sequence: 20).accession == "0001234567-26-000020")
+        #expect(TestFiling.tenK(2025).accession == "0009900201-26-000010")
+        #expect(TestFiling.tenK(2025, sequence: 20).accession == "0009900201-26-000020")
         #expect(TestFiling.tenK(2024).accession != TestFiling.tenK(2025).accession)
-        #expect(TestFiling.tenK(2025).filed == day("2026-02-24"))
+        #expect(TestFiling.tenK(2025).filed == secDay("2026-02-24"))
     }
 
     @Test("A history gives each 10-K its year and the years before it, in file order")

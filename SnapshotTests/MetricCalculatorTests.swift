@@ -20,7 +20,7 @@ private func input(_ key: MetricKey, _ values: [Int: Double], broken: Bool = fal
         isComputed: false, isBasicEPS: false, includesRestrictedCash: false,
         source: nil,
         history: current == nil ? [] : values.keys.sorted().map {
-            AnnualPoint(fiscalYear: $0, periodEnd: day("\($0)-12-31"), value: values[$0]!)
+            AnnualPoint(fiscalYear: $0, periodEnd: secDay("\($0)-12-31"), value: values[$0]!)
         },
         historyBroken: broken)
 }
@@ -142,8 +142,20 @@ struct MetricCalculatorHistoryTests {
         ])
         #expect(result.history.map(\.fiscalYear) == [2022, 2023, 2025])
         #expect(result.history.map(\.value) == [10, 10, 20])
-        #expect(result.history.map(\.periodEnd) == [day("2022-12-31"), day("2023-12-31"), day("2025-12-31")])
+        #expect(result.history.map(\.periodEnd) == [secDay("2022-12-31"), secDay("2023-12-31"), secDay("2025-12-31")])
         #expect(!result.historyBroken)
+    }
+
+    @Test("History points only where every input has a kept point: the gaps on the divisor's side")
+    func alignmentDivisorGaps() {
+        let result = computed(.operatingMargin, [
+            input(.operatingIncome, [2021: 30, 2022: 40, 2023: 50, 2024: 60, 2025: 90]),
+            input(.revenue, [2022: 400, 2023: 500, 2025: 450]),
+        ])
+        #expect(result.history.map(\.fiscalYear) == [2022, 2023, 2025])
+        #expect(result.history.map(\.value) == [10, 10, 20])
+        #expect(result.previous == nil)
+        #expect(result.previousMissing == .inputMissing([.revenue]))
     }
 
     @Test("A broken input history marks the computed history broken")
@@ -224,6 +236,14 @@ struct MetricCalculatorFiniteTests {
         #expect(metric(.totalDebt)?.current == nil)
         #expect(metric(.currentRatio)?.current == nil)
         #expect(metric(.currentRatio)?.missing == .divisorZero(.currentLiabilities))
+    }
+
+    @Test("A reported key given to the calculator gives no value, and does not crash")
+    func reportedKey() {
+        let result = MetricCalculator.result(for: .revenue, inputs: [.revenue: input(.revenue, [2025: 450])])
+        #expect(result.current == nil)
+        #expect(result.previous == nil)
+        #expect(result.history.isEmpty)
     }
 
     @Test("A non-finite input given by hand counts as missing")

@@ -197,3 +197,11 @@ session.
 - texts other than these 21, which were reused a second time here, on saved answers, with no new generation.
 
 The snapshot spec has to cover these before the product depends on them.
+
+### The privacy check before the merge
+
+The branch's diff and commit messages (`dev..feature/apple-models`) were searched for the 69 report names found in the
+private files, and for their parts of 5 letters or more: 83 search terms in all.
+- 2 terms matched. Both are ordinary words, used in their ordinary sense here, and `dev` already used both before this
+  branch.
+- No report name, page, text, label or answer is in the branch.

@@ -121,6 +121,27 @@ struct DataSearchTests {
         #expect(byPrefix.map(\.cik) == [9900204])
     }
 
+    @Test("A list of the real size (about 10,400 rows) is indexed and searched quickly, at most 50 rows")
+    func realSize() throws {
+        let words = ["Halvard", "Quillon", "Northvale", "Brightmoor", "Calder", "Dorwen", "Kestrel", "Ostrava"]
+        let listings = (0..<10_400).map { row in
+            Self.listing(9_000_000 + row, "\(words[row % words.count]) Systems \(row)", ["Q\(row)"])
+        }
+        let clock = ContinuousClock()
+        var built: SearchIndex?
+        let indexing = clock.measure { built = CompanySearch.index(listings) }
+        let index = try #require(built)
+        var counts: [Int] = []
+        let searching = clock.measure {
+            for query in ["a", "q1", "halvard sys", "systems 10", "zz"] {
+                counts.append(CompanySearch.results(for: query, in: index).count)
+            }
+        }
+        #expect(counts == [50, 50, 50, 50, 0])
+        #expect(indexing < .seconds(3), "Indexing took \(indexing)")
+        #expect(searching < .seconds(2), "Five searches took \(searching)")
+    }
+
     @Test("A name prefix query of several words matches at a word start")
     func multiWord() {
         let index = CompanySearch.index(Self.ranked)

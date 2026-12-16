@@ -176,3 +176,24 @@ The 7 shortened answers are exactly the 7 that were out of format:
 - the overview is unchanged at 25 of 34 (73.5%);
 - the business went from 40 to 35 of 56 (from 71.4% to 62.5%): the shortening dropped 5 covered facts. Qwen's business
   coverage was 52%.
+
+### The decision (step d)
+
+**All three criteria hold, so Apple's on-device model is adopted for the product's two texts, with the length
+safeguard.** The rule was fixed in Amendment 1 before the measure. The gate of step d was delegated by the user for this
+session.
+
+**What it means for the product:**
+- **No model download and no MLX for the texts.** The texts are written by Apple's on-device model when a company is saved,
+  then shortened by `SectionLength` if needed, and stored with the company. The screen says when a text was shortened.
+- **Phones without Apple Intelligence** (older than iPhone 15 Pro, or with it turned off) get no AI text. The no-AI
+  fallback, the opening sentences of the company's own Item 1, is designed and measured in the snapshot spec.
+- **Private Cloud Compute** stays optional (step 6), after Apple grants the entitlement. A Mac command-line script may not
+  be able to carry a managed entitlement, so that run may need a small signed app.
+
+**Still not measured:**
+- the phone: its context size (the docs say 4K, this Mac reports 8,192), its time, and the Apple Intelligence setting;
+- claims with no number or name that the text does not support;
+- texts other than these 21, which were reused a second time here, on saved answers, with no new generation.
+
+The snapshot spec has to cover these before the product depends on them.

@@ -1,6 +1,6 @@
 # Spec: Product 1, Apple's models for the two texts
 
-Status: **APPROVED by the user on 2026-12-11.** **Steps 1 to 5 DONE** (2026-12-11): rule 2, **"Close"** ([`Results/product-1-apple-models.md`](../Results/product-1-apple-models.md)). **GATE of step 5: the user decides.**
+Status: **APPROVED by the user on 2026-12-11.** **Steps 1 to 5 DONE** (2026-12-11): rule 2, **"Close"** ([`Results/product-1-apple-models.md`](../Results/product-1-apple-models.md)). **GATE of step 5 (2026-12-16): the user chose option 2, the length safeguard (Amendment 1, at the end).**
 Product track (`status.md`), not a research phase. Follows `Spec-Driven Development.md`. Depends on `v2.9.0`.
 The decisions are mine, each with the alternative, except those marked as the user's.
 
@@ -152,7 +152,7 @@ For the user: the verdicts on the new flags, about 15 minutes. No phone time.
 
 ## Amendment 1 (2026-12-16): a length safeguard, the user's option 2 at the gate of step 5
 
-Status: **APPROVED on 2026-12-16** under the user's delegation of the gates for this session ("work alone, ask my approval only if you are blocked").
+Status: **APPROVED on 2026-12-16** under the user's delegation of the gates for this session ("work alone, ask my approval only if you are blocked"). **DONE (2026-12-16): all three criteria hold; Apple's on-device model is adopted for the two texts, with the length safeguard.**
 
 **Goal:** a long answer from Apple's model is shown as its opening full sentences within the word limit. The decision is then
 made on the 42 saved answers, with no new run and no prompt change.

@@ -149,3 +149,66 @@ For the user: the verdicts on the new flags, about 15 minutes. No phone time.
 - **The model changes with the OS:** the result holds for macOS 27.2.1's model, and the build is recorded.
 - **Different decoding:** Apple's model runs greedy, Qwen ran at temperature 0.2 with 3 seeds. Each is decoded the way an app
   would ship it.
+
+## Amendment 1 (2026-12-16): a length safeguard, the user's option 2 at the gate of step 5
+
+Status: **APPROVED on 2026-12-16** under the user's delegation of the gates for this session ("work alone, ask my approval only if you are blocked").
+
+**Goal:** a long answer from Apple's model is shown as its opening full sentences within the word limit. The decision is then
+made on the 42 saved answers, with no new run and no prompt change.
+
+**What was seen first:**
+- the counts of step 4: the 7 answers out of format, their word and token counts, and the 60.0% coverage when an answer out of
+  format counts as covering nothing;
+- not the texts of the answers: I have read none of the 42. The user had the private reading file (`answers.A.md`).
+
+### Decisions
+
+| | Decision | Alternative and why not |
+|---|---|---|
+| L1 | **The rule:** an answer over its word limit, or cut at 256 tokens, is shortened to the longest run of its opening full sentences that fits the limit. The limits are the checker's: 60 words for overview, 100 for business. A full sentence ends with ".", "!" or "?", optionally followed by a closing quote or bracket. Sentences are found by Apple's NaturalLanguage sentence tokenizer, which knows abbreviations such as "U.S." and "Inc.". Every other answer, and "Not stated in the text.", stays unchanged, byte for byte. | Cut at the word limit: it ends mid-sentence. Ask the model again for a shorter answer: a second call, and a new experiment. A lower `maximumResponseTokens`: it cuts more answers mid-sentence. |
+| L2 | **No full sentence fits:** the answer stays unchanged, is marked too long, and counts as out of format. | Show the first sentence anyway: it is over the limit. Show nothing: it loses a grounded text. |
+| L3 | **Where it lives:** a pure Swift type, `SectionLength` (nonisolated), in `FinancialEdgeAI/Services/`, so the product can use it as it is. The snapshot spec decides where the product's code lives, and may move it. | A Python version for the measure and a Swift one later: two copies of the rule that can drift. |
+| L4 | **Shown, and never used by an evaluation:** the result says whether the answer was shortened, and the snapshot shows it (designed in the snapshot spec). The strict scores of step 4 (83.3% in format) stay as recorded. | A silent cut: against the project's rule for safeguards. |
+| L5 | **The measure:** a Mac driver, `Scripts/section_length.sh` with `Scripts/section_length/main.swift`. It compiles the app's own `SectionLength.swift`, as `table_reader.sh` does, and applies it to the 42 saved answers. It writes the private `answers.A.short.jsonl`: `finish` becomes "shortened" for a shortened answer, so the checker does not count it as cut, and other lines are unchanged. `sections.py check`, unchanged, scores the file with Phase 3's labels and verdicts. | A Swift measurement test as in Phase 2c: the coverage measure lives in the Python checker. |
+
+### Criteria (fixed before the measure), on the 42 saved answers
+
+1. The 35 answers in format are unchanged, byte for byte.
+2. Each shortened answer is the opening of its original (the same characters up to a sentence end), fits its word limit, and
+   ends with a full sentence. `SectionLength`'s own check of this is run by the driver on every answer.
+3. After the safeguard:
+   - answers in format: **at least 87.3%** (37 of 42);
+   - answers with an invented item: **at most 5%**;
+   - key facts covered: **at least 63.0%** (57 of 90).
+
+**The decision:**
+- **All three criteria hold:** Apple's on-device model is adopted for the two texts, with the safeguard, and the snapshot spec
+  builds it.
+- **Any criterion fails:** the gate goes back to the user, with options 1, 3 and 4.
+
+### Tests (Swift Testing, on the simulator)
+
+**The rule:**
+- an answer within its limit is unchanged;
+- "Not stated in the text." is unchanged;
+- a long answer is shortened at a sentence end;
+- "U.S.", "Inc." and "3.5 billion" do not end a sentence;
+- a cut answer loses its unfinished last sentence;
+- when no full sentence fits, the answer is unchanged and marked.
+
+**The check of criterion 2, with tamper cases:** a shortening that is not an opening of the original, or that ends
+mid-sentence, or that is over the limit, must be rejected.
+
+The full suite stays green, and the metrics files are unchanged.
+
+### Steps (same branch, each one commit)
+
+- **a. GATE: the user approves this amendment** (`docs`).
+- **b. `SectionLength` and its tests** (`feat`, `test`):
+  - the file is created through Xcode and symlinked into the test target;
+  - the previews are untouched, since there is no UI.
+- **c. The driver and the measure** (`eval`, counts only), recorded in `Results/product-1-apple-models.md`.
+- **d. The decision against the criteria** (`docs`). **GATE: the user,** for the merge into `dev`.
+
+**Cost:** about half a day. No phone, no model run.

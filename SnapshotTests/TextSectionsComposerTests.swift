@@ -215,6 +215,17 @@ struct TextSectionsComposerTests {
         #expect(writer.calls.map(\.section) == [.overview, .overview, .business])
     }
 
+    @Test("contextExceeded on a text with no first half gives failed, and the model is never sent an empty text")
+    func contextExceededNothingToHalve() async {
+        let oneWord = BusinessText(text: "Northvale.", words: 1, truncated: false, foundBy: .heading)
+        let writer = Writer(overview: [.failure(SectionWriterError.contextExceeded),
+                                       .answer(Self.overviewAnswer, wasCut: false)],
+                            business: [.answer(Self.businessAnswer, wasCut: false)])
+        let texts = await SectionsComposer.compose(business: oneWord, writer: writer)
+        #expect(texts == CompanyTexts(overview: .failed, business: .written(Self.businessAnswer, shortened: false)))
+        #expect(writer.calls.map(\.text) == ["Northvale.", "Northvale."])
+    }
+
     // MARK: Cancellation
 
     @Test("Cancelled before it starts: both texts stay nil and the writer is not called")

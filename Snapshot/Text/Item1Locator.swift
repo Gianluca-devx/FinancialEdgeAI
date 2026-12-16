@@ -121,25 +121,45 @@ private nonisolated struct Document {
     // MARK: Headings
 
     func longestHeadingSection() -> Section? {
-        var best: Section?
+        // The headings, in order: the first body line of each, and whether it is a combined "Items 1 and 2" one.
+        var headings: [(bodyStart: Int, combined: Bool)] = []
         for index in lines.indices where startsWithI(index) {
-            let bodyStart: Int
-            let combined: Bool
             if let match = patterns.heading.firstMatch(in: lines[index]) {
-                bodyStart = index + 1
-                combined = match.range(at: 1).location != NSNotFound
+                headings.append((index + 1, match.range(at: 1).location != NSNotFound))
             } else if index + 1 < lines.count, let match = patterns.itemOne.firstMatch(in: lines[index]),
                       patterns.businessLine.matches(lines[index + 1]) {
-                bodyStart = index + 2
-                combined = match.range(at: 1).location != NSNotFound
-            } else {
-                continue
+                headings.append((index + 2, match.range(at: 1).location != NSNotFound))
             }
-            let endRegex = combined ? patterns.combinedEnd : patterns.end
-            var end = bodyStart
-            while end < lines.count, !(startsWithI(end) && endRegex.matches(lines[end])) { end += 1 }
-            let section = Section(lines: bodyStart..<end, words: words(in: bodyStart..<end))
-            if section.words > (best?.words ?? -1) { best = section }   // on a tie, the first one
+        }
+        guard let first = headings.map(\.bodyStart).min() else { return nil }
+
+        // One backward pass finds, for each line from the first body line on, the next line that ends a section (the
+        // combined end lines are a subset of the others), and the words are summed once: a heading repeated on every
+        // page costs no more than one, where a scan per heading would be quadratic.
+        let span = lines.count - first
+        var plainEnd = Array(repeating: lines.count, count: span + 1)
+        var combinedEnd = plainEnd
+        for offset in stride(from: span - 1, through: 0, by: -1) {
+            let index = first + offset
+            plainEnd[offset] = plainEnd[offset + 1]
+            combinedEnd[offset] = combinedEnd[offset + 1]
+            guard startsWithI(index), patterns.end.matches(lines[index]) else { continue }
+            plainEnd[offset] = index
+            if patterns.combinedEnd.matches(lines[index]) { combinedEnd[offset] = index }
+        }
+        let sections = headings.map { heading in
+            let end = (heading.combined ? combinedEnd : plainEnd)[heading.bodyStart - first]
+            return heading.bodyStart..<end
+        }
+        let last = sections.map(\.upperBound).max() ?? first
+        var wordsBefore = [0]   // wordsBefore[k]: the words of the lines first..<first + k
+        wordsBefore.reserveCapacity(last - first + 1)
+        for index in first..<last { wordsBefore.append(wordsBefore[wordsBefore.count - 1] + wordCounts[index]) }
+
+        var best: Section?
+        for range in sections {
+            let words = wordsBefore[range.upperBound - first] - wordsBefore[range.lowerBound - first]
+            if words > (best?.words ?? -1) { best = Section(lines: range, words: words) }   // on a tie, the first one
         }
         return best
     }

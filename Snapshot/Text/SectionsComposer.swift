@@ -48,6 +48,8 @@ nonisolated enum SectionsComposer {
             } catch SectionWriterError.contextExceeded {
                 if Task.isCancelled { return nil }
                 let half = SentenceCut.opening(of: text, maxWords: SectionLength.wordCount(text) / 2).text
+                // A text of one word has no first half: the model is never sent an empty text.
+                guard !half.isEmpty else { throw SectionWriterError.contextExceeded }
                 logger.notice("The \(section.rawValue, privacy: .public) text did not fit: retrying with half the words.")
                 raw = try await writer.write(section, from: half)
             }

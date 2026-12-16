@@ -2,11 +2,12 @@
 //  TextAppleSectionWriterTests.swift
 //  SnapshotTests
 //
-//  AppleSectionWriter is not unit-tested beyond its prompt loading: the model itself is checked by the live check on the
-//  simulator, and later on the phone.
+//  AppleSectionWriter is not unit-tested beyond its prompt loading and its error mapping: the model itself is checked by
+//  the live check on the simulator, and later on the phone.
 //
 
 import Foundation
+import FoundationModels
 @testable import Snapshot
 import Testing
 
@@ -34,5 +35,29 @@ struct TextAppleSectionWriterTests {
     @Test("A bundle without the prompt files gives nil")
     func promptsMissing() {
         #expect(AppleSectionWriter.loadPrompts(from: Bundle(for: TestBundleToken.self)) == nil)
+    }
+
+    @Test("The model's errors map to the contract's (spec Logic); anything else is other")
+    func errorMapping() {
+        let context = LanguageModelError.contextSizeExceeded(
+            .init(contextSize: 4_096, tokenCount: 5_000, debugDescription: "too long", metadata: [:]))
+        #expect(AppleSectionWriter.writerError(from: context) == .contextExceeded)
+        let guardrail = LanguageModelError.guardrailViolation(.init(debugDescription: "flagged", metadata: [:]))
+        #expect(AppleSectionWriter.writerError(from: guardrail) == .guardrail)
+        let refusal = LanguageModelError.refusal(.init(explanation: "no", debugDescription: "refused", metadata: [:]))
+        #expect(AppleSectionWriter.writerError(from: refusal) == .refusal)
+        let rateLimited = LanguageModelError.rateLimited(.init(resetDate: nil, debugDescription: "busy", metadata: [:]))
+        #expect(AppleSectionWriter.writerError(from: rateLimited) == .rateLimited)
+
+        let timeout = LanguageModelError.timeout(.init(debugDescription: "slow", metadata: [:]))
+        guard case .other = AppleSectionWriter.writerError(from: timeout) else {
+            Issue.record("a timeout is not other")
+            return
+        }
+        guard case .other = AppleSectionWriter.writerError(from: URLError(.timedOut)) else {
+            Issue.record("a URLError is not other")
+            return
+        }
+        #expect(AppleSectionWriter.writerError(from: SectionWriterError.refusal) == .refusal)   // passed through
     }
 }

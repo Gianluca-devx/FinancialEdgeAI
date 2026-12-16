@@ -220,6 +220,33 @@ struct TextItem1LocatorTests {
         #expect(Item1Locator.businessText(in: text) == nil)
     }
 
+    // MARK: Repeated headings
+
+    @Test("A heading repeated as a running page header: the section from the first one wins, the headers kept")
+    func runningPageHeaders() throws {
+        let pages = (0..<4).map { S.body(120, seed: 30 + $0) }
+        let continued = "ITEM 1. BUSINESS (continued)"
+        let body = pages[0] + pages.dropFirst().flatMap { [continued] + $0 }
+        let text = S.lines(Self.tableOfContents, ["ITEM 1. BUSINESS"], body, Self.riskFactors)
+        let found = try #require(Item1Locator.businessText(in: text))
+        #expect(found.text == body.joined(separator: "\n"))
+        #expect(found.words == 480 + 3 * 4)
+        #expect(found.foundBy == .heading)
+    }
+
+    @Test("Thousands of headings with no end line are read in linear time")
+    func manyHeadingsStayFast() throws {
+        let paragraph = S.sentence(30, seed: 26)
+        let text = String(repeating: "Item 1. Business\n\(paragraph)\n", count: 4_000)
+        var found: BusinessText?
+        let elapsed = ContinuousClock().measure { found = Item1Locator.businessText(in: text) }
+        #expect(elapsed < .seconds(2), "took \(elapsed)")
+        let business = try #require(found)
+        #expect(business.truncated)
+        #expect(business.text.hasPrefix(paragraph + "\nItem 1. Business\n" + paragraph))   // from the first heading
+        #expect(business.words <= Item1Locator.maximumWords)
+    }
+
     // MARK: End to end
 
     @Test("The made-up filing: FilingText, then Item1Locator")

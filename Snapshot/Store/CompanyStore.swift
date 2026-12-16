@@ -48,6 +48,12 @@ actor CompanyStore: CompanyStoring {
         return decoder
     }
 
+    /// Why a save was refused before anything was written.
+    nonisolated enum SaveError: Error, Equatable, Sendable {
+        /// `all()` would skip the file: its CIK is not positive, or its schemaVersion is not the current one.
+        case notListable(cik: Int, schemaVersion: Int)
+    }
+
     /// Read first, so a file of another version is skipped before its shape is checked.
     private nonisolated struct VersionProbe: Decodable {
         let schemaVersion: Int
@@ -72,16 +78,21 @@ actor CompanyStore: CompanyStoring {
             .sorted { $0.savedAt != $1.savedAt ? $0.savedAt > $1.savedAt : $0.cik < $1.cik }
     }
 
-    /// The saved copy of one company, or nil when there is none or it is skipped.
+    /// The saved copy of one company, or nil when there is none or it is skipped (as in `all()`).
     func load(cik: Int) -> CompanySnapshot? {
+        guard cik > 0 else { return nil }
         let url = fileURL(cik: cik)
         guard FileManager.default.fileExists(atPath: url.path(percentEncoded: false)) else { return nil }
         return read(url, cik: cik)
     }
 
     /// Writes "<cik>.json" atomically: a reader sees the old file or the new one, never a part. Encoding comes first, so
-    /// a snapshot that can't be encoded leaves the old file as it was.
+    /// a snapshot that can't be encoded leaves the old file as it was. A snapshot that `all()` would skip (a CIK that is
+    /// not positive, or another schemaVersion) is refused, so a save never vanishes from the list.
     func save(_ snapshot: CompanySnapshot) throws {
+        guard snapshot.cik > 0, snapshot.schemaVersion == CompanySnapshot.currentSchemaVersion else {
+            throw SaveError.notListable(cik: snapshot.cik, schemaVersion: snapshot.schemaVersion)
+        }
         let data = try Self.encoder().encode(snapshot)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         try data.write(to: fileURL(cik: snapshot.cik), options: .atomic)

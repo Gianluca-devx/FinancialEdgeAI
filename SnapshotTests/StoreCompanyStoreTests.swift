@@ -3,7 +3,8 @@
 //  SnapshotTests
 //
 //  CompanyStore (spec D6): the round trip, the order, delete, bad files skipped, the folder created on first use, an atomic
-//  overwrite, and the version 1 file format. Each test uses its own temporary folder. The companies are made up.
+//  overwrite, a save that all() would skip refused, and the version 1 file format. Each test uses its own temporary folder.
+//  The companies are made up.
 //
 
 import Foundation
@@ -161,6 +162,12 @@ nonisolated enum StoreFixtures {
     static func write(_ text: String, to url: URL) throws {
         try Data(text.utf8).write(to: url)
     }
+
+    /// The file-system number of the file at `url` (its inode): a write in place keeps it, a rename over the path changes it.
+    static func fileNumber(_ url: URL) throws -> UInt64? {
+        let attributes = try FileManager.default.attributesOfItem(atPath: url.path(percentEncoded: false))
+        return (attributes[.systemFileNumber] as? NSNumber)?.uint64Value
+    }
 }
 
 // MARK: - Tests
@@ -305,6 +312,53 @@ struct StoreCompanyStoreTests {
             #expect(bytes == (try CompanyStore.encoder().encode(new)))
             #expect(!String(decoding: bytes, as: UTF8.self).contains("OLD-COPY-MARKER"))
             #expect(await store.load(cik: new.cik) == new)
+        }
+    }
+
+    @Test("A save is atomic: a reader of the old file still reads all of it, and the path holds a new file")
+    func overwriteIsAtomic() async throws {
+        try await StoreFixtures.withTemporaryFolder { folder in
+            let store = CompanyStore(directory: folder)
+            let old = StoreFixtures.snapshot(savedAt: Date(timeIntervalSince1970: 1_797_000_000))
+            let new = StoreFixtures.snapshot(savedAt: Date(timeIntervalSince1970: 1_797_400_000),
+                                             texts: StoreFixtures.everyText[3], businessText: StoreFixtures.business)
+            let url = store.fileURL(cik: old.cik)
+            try await store.save(old)
+            let oldBytes = try Data(contentsOf: url)
+            let oldFile = try #require(try StoreFixtures.fileNumber(url))
+
+            // A reader that opened the file before the save. A write in place would truncate the file under it; an
+            // atomic save writes a new file and renames it over the path, so the reader keeps the whole old file.
+            let reader = try FileHandle(forReadingFrom: url)
+            defer { try? reader.close() }
+            try await store.save(new)
+
+            #expect(try reader.readToEnd() == oldBytes)
+            #expect(try StoreFixtures.fileNumber(url) != oldFile)
+            #expect(try Data(contentsOf: url) == (try CompanyStore.encoder().encode(new)))
+        }
+    }
+
+    @Test("A snapshot that all() would skip is refused, and nothing is written",
+          arguments: [(0, 1), (-9_900_001, 1), (StoreFixtures.northvale, 2), (StoreFixtures.northvale, 0)])
+    func unlistableRefused(cik: Int, schemaVersion: Int) async throws {
+        try await StoreFixtures.withTemporaryFolder { folder in
+            let store = CompanyStore(directory: folder)
+            let bad = StoreFixtures.snapshot(cik: cik, schemaVersion: schemaVersion)
+            await #expect(throws: CompanyStore.SaveError.notListable(cik: cik, schemaVersion: schemaVersion)) {
+                try await store.save(bad)
+            }
+            #expect(!FileManager.default.fileExists(atPath: folder.path(percentEncoded: false)))
+
+            // Beside a saved copy of the same company, the saved file stays byte-identical.
+            let good = StoreFixtures.snapshot()
+            try await store.save(good)
+            let before = try Data(contentsOf: store.fileURL(cik: good.cik))
+            let sameCompany = StoreFixtures.snapshot(schemaVersion: 2)
+            await #expect(throws: CompanyStore.SaveError.self) { try await store.save(sameCompany) }
+            #expect(try Data(contentsOf: store.fileURL(cik: good.cik)) == before)
+            #expect(await store.all() == [good])
+            #expect(await store.load(cik: cik) == (cik == good.cik ? good : nil))
         }
     }
 

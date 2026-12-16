@@ -1,0 +1,14 @@
+{
+  "entityName": "Ostrava Mining Trust",
+  "facts": {
+    "cef": {
+      "NetAssetValuePerShare": {
+        "label": "Net Asset Value Per Share",
+        "description": "Net asset value per share.",
+        "units": {"USD/shares": [
+          {"end": "2025-12-31", "val": 12.34, "accn": "0009900107-26-000003", "fy": 2025, "fp": "FY", "form": "N-CSRS", "filed": "2026-02-27"}
+        ]}
+      }
+    }
+  }
+}

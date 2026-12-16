@@ -238,6 +238,54 @@ struct DataTickerDirectoryTests {
         #expect(await fetcher.calls == 1)
     }
 
+    @Test("An 8-day-old cache stays ready, with its own date and searchable, while a new instance downloads it again")
+    func staleReadyDuringDownload() async throws {
+        let folder = Self.temporaryDirectory()
+        defer { Self.remove(folder) }
+        try await Self.seedCache(in: folder)
+
+        let later = Self.t0 + 8 * Self.day
+        let gate = Gate()
+        let fetcher = FakeFetcher([.success(Self.updatedTickers)], gate: gate)
+        let directory = Self.directory(folder, fetcher, at: later)
+        #expect(await directory.state() == .empty)
+
+        let refresh = Task { await directory.refresh(online: true) }
+        while await fetcher.calls == 0 { await Task.yield() }
+        #expect(await directory.state() == .ready(Self.t0))
+        #expect(Self.names(await directory.search("quillon", limit: 50)) == ["Quillon Health Inc"])
+        await gate.open()
+        #expect(await refresh.value == .ready(later))
+        #expect(await directory.state() == .ready(later))
+    }
+
+    @Test("A newer list in memory is kept when its save failed and the older cache is still on disk")
+    func failedSaveKeepsNewerList() async throws {
+        let folder = Self.temporaryDirectory()
+        let manager = FileManager.default
+        defer {
+            try? manager.setAttributes([.posixPermissions: 0o755], ofItemAtPath: folder.path)
+            Self.remove(folder)
+        }
+        try await Self.seedCache(in: folder)
+        // A folder that can be read but not written: the next save fails and the old cache stays.
+        try manager.setAttributes([.posixPermissions: 0o555], ofItemAtPath: folder.path)
+
+        let later = Self.t0 + 8 * Self.day
+        let now = SettableNow(later)
+        let fetcher = FakeFetcher([.success(Self.updatedTickers)])
+        let directory = TickerDirectory(directory: folder, client: fetcher, now: { now.date })
+        #expect(await directory.refresh(online: true) == .ready(later))
+        #expect(try Data(contentsOf: folder.appending(path: TickerDirectory.cacheFileName)) == Self.tickers())
+
+        // Offline later, the newer list in memory wins over the older cache on disk.
+        now.date = later + Self.day
+        #expect(await directory.refresh(online: false) == .ready(later))
+        #expect(Self.names(await directory.search("halv", limit: 50)) == ["Halvard Systems Corp"])
+        #expect(await directory.search("quillon", limit: 50).isEmpty)
+        #expect(await fetcher.calls == 1)
+    }
+
     @Test("An 8-day-old cache whose download fails keeps the old cache",
           arguments: [SECError.blocked, .offline, .http(500), .notFound])
     func staleDownloadFails(error: SECError) async throws {
@@ -350,6 +398,23 @@ struct DataTickerDirectoryTests {
         #expect(calder.tickers == ["CAFH"])
 
         #expect(listings.first { $0.cik == 9900105 }?.name == "Élan Rivière Holdings")
+    }
+
+    @Test("The exchange is that of the first ticker, also when a row with no ticker comes first")
+    func exchangeOfFirstTicker() throws {
+        let data = Data(#"""
+            {"fields":["cik","name","ticker","exchange"],"data":[
+            [9900108,"Halvard Systems Corp","","OTC"],
+            [9900108,"Halvard Systems Corp","HALV","NYSE"],
+            [9900108,"Halvard Systems Corp","HALVW","Nasdaq"],
+            [9900109,"Dorwen Partners",null,"CBOE"]
+            ]}
+            """#.utf8)
+        let listings = try TickerDirectory.listings(from: data)
+        #expect(listings == [
+            CompanyListing(cik: 9900108, name: "Halvard Systems Corp", tickers: ["HALV", "HALVW"], exchange: "NYSE"),
+            CompanyListing(cik: 9900109, name: "Dorwen Partners", tickers: [], exchange: nil),
+        ])
     }
 
     @Test("The directory searches the grouped listings: a second ticker finds its company as one row")

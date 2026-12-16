@@ -68,8 +68,9 @@ actor TickerDirectory: CompanyDirectory {
             current = cachedDate.map { .ready($0) } ?? .failed(.offline)
             return current
         }
-        // A stale cache stays searchable (and `ready`) during the download.
-        if cachedDate == nil { current = .loading }
+        // A stale cache stays searchable, and `ready` with its own date, during the download (also on the first
+        // refresh after launch, when the state is still `empty`).
+        current = cachedDate.map { .ready($0) } ?? .loading
         do {
             let data = try await client.data(from: SECEndpoints.tickers)
             let listings = try Self.listings(from: data)
@@ -105,13 +106,14 @@ actor TickerDirectory: CompanyDirectory {
     private var cacheURL: URL { directory.appending(path: Self.cacheFileName) }
     private var cacheInfoURL: URL { directory.appending(path: Self.cacheInfoFileName) }
 
-    /// The download date of the usable list: the cache on disk, loaded into the index if it is not loaded yet; else the
-    /// list already in memory (when the files were removed or cannot be read); nil when there is neither.
+    /// The download date of the usable list: the newer of the list in memory and the cache on disk, the disk one loaded
+    /// into the index when it is newer; the list in memory when the files were removed, cannot be read, or are older
+    /// (a save that failed); nil when there is neither.
     private func loadCache() -> Date? {
         guard let infoData = try? Data(contentsOf: cacheInfoURL),
               let info = try? JSONDecoder().decode(CacheInfo.self, from: infoData)
         else { return indexDate }
-        if info.downloadedAt == indexDate { return indexDate }
+        if let indexDate, indexDate >= info.downloadedAt { return indexDate }
         do {
             let listings = try Self.listings(from: Data(contentsOf: cacheURL))
             install(listings, date: info.downloadedAt)
@@ -136,9 +138,9 @@ actor TickerDirectory: CompanyDirectory {
     // MARK: - Parsing
 
     /// The company list file (`{"fields": ["cik","name","ticker","exchange"], "data": [[…]]}`) grouped into one
-    /// listing per CIK, in the order each CIK first appears: its tickers in file order, the name and exchange of its
-    /// first row (a null or empty exchange gives nil). A malformed row is skipped. Throws `SECError.badData` when
-    /// the file is not a company list.
+    /// listing per CIK, in the order each CIK first appears: its tickers in file order, the name of its first row, and
+    /// the exchange of its first ticker (a null or empty exchange gives nil). A malformed row is skipped. Throws
+    /// `SECError.badData` when the file is not a company list.
     nonisolated static func listings(from data: Data) throws -> [CompanyListing] {
         guard let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               let fields = object["fields"] as? [String], let rows = object["data"] as? [Any],
@@ -153,12 +155,16 @@ actor TickerDirectory: CompanyDirectory {
         for case let row as [Any] in rows where row.count >= width {
             guard let cik = cikValue(row[cikColumn]), let name = row[nameColumn] as? String else { continue }
             let ticker = (row[tickerColumn] as? String)?.trimmingCharacters(in: .whitespaces) ?? ""
+            let exchange = exchangeColumn.flatMap { row[$0] as? String }.flatMap { $0.isEmpty ? nil : $0 }
             if var group = groups[cik] {
-                if !ticker.isEmpty, !group.tickers.contains(ticker) { group.tickers.append(ticker) }
+                if !ticker.isEmpty, !group.tickers.contains(ticker) {
+                    // A row with no ticker came first: the exchange is that of the first ticker.
+                    if group.tickers.isEmpty { group.exchange = exchange }
+                    group.tickers.append(ticker)
+                }
                 groups[cik] = group
             } else {
-                let exchange = exchangeColumn.flatMap { row[$0] as? String }.flatMap { $0.isEmpty ? nil : $0 }
-                groups[cik] = (name, ticker.isEmpty ? [] : [ticker], exchange)
+                groups[cik] = (name, ticker.isEmpty ? [] : [ticker], ticker.isEmpty ? nil : exchange)
                 order.append(cik)
             }
         }

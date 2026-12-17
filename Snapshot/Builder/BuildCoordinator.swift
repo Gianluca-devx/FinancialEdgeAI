@@ -63,6 +63,8 @@ final class BuildCoordinator {
 
     @ObservationIgnored private var running: [Int: Run] = [:]
     @ObservationIgnored private var lastRunID = 0
+    /// The CIKs being deleted: no build starts for them until their file is gone (D6 rule 5).
+    @ObservationIgnored private var deleting: Set<Int> = []
     /// The CIKs whose failed texts were written again in this launch (D5 rule 9: once per launch).
     @ObservationIgnored private var retriedFailedTexts: Set<Int> = []
 
@@ -96,30 +98,34 @@ final class BuildCoordinator {
     // MARK: - Requests
 
     /// Opens a company picked in Search: the saved copy when there is one (completed if needed), otherwise a new build.
-    /// Joins a running build of the same company.
+    /// Joins a running build of the same company. Ignored while the company is being deleted.
     func open(listing: CompanyListing) {
-        guard running[listing.cik] == nil else { return }
+        guard running[listing.cik] == nil, !deleting.contains(listing.cik) else { return }
         start(listing.cik, .open(listing))
     }
 
     /// Opens a company picked in Saved. With no saved copy left, it builds anew from what is known of the company.
-    /// Joins a running build of the same company.
+    /// Joins a running build of the same company. Ignored while the company is being deleted.
     func open(cik: Int) {
-        guard running[cik] == nil else { return }
+        guard running[cik] == nil, !deleting.contains(cik) else { return }
         start(cik, .open(nil))
     }
 
     /// Pull to refresh (D6 rules 3 and 4). Offline, it ends at once and leaves the file alone. A running build of the
-    /// company is joined, and its outcome returned.
+    /// company is joined, and its outcome returned. A company being deleted is not refreshed.
     func refresh(cik: Int) async -> RefreshOutcome {
         guard connectivity.isOnline else { return .offline }
+        guard !deleting.contains(cik) else { return .failed }
         if let run = running[cik] { return await run.task.value }
         return await start(cik, .refresh).value
     }
 
     /// Swipe to delete (D6 rule 5): cancels the company's build and waits for it to stop, then deletes the file and
-    /// updates `Library`. A build never saves after this call has cancelled it.
+    /// updates `Library`. A build never saves after this call has cancelled it, and no new build starts for the company
+    /// until its file is gone.
     func delete(cik: Int) async {
+        guard deleting.insert(cik).inserted else { return }
+        defer { deleting.remove(cik) }
         let task = running[cik]?.task
         cancel(cik: cik)
         _ = await task?.value
@@ -147,10 +153,13 @@ final class BuildCoordinator {
     private func start(_ cik: Int, _ job: Job) -> Task<RefreshOutcome, Never> {
         lastRunID += 1
         let id = lastRunID
-        var build = builds[cik] ?? CompanyBuild(stage: .findingReport, snapshot: nil, error: nil, isRunning: true)
+        var build = builds[cik] ?? CompanyBuild(stage: .done, snapshot: nil, error: nil, isRunning: true)
         build.isRunning = true
         build.error = nil
-        if case .open = job, build.snapshot == nil { build.stage = .findingReport }
+        if case .open = job, build.snapshot == nil {
+            // A saved company only loads its file: no "Finding the annual report…" line while it does.
+            build.stage = library.contains(cik: cik) ? .done : .findingReport
+        }
         builds[cik] = build
 
         let task = Task {

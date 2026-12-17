@@ -86,6 +86,9 @@ struct ViewModelSnapshotTests {
         let h = await CoordinatorHarness.make(saved: [saved])
         let model = h.snapshotModel(cik: cik)
         model.appear()
+        #expect(model.isRunning)
+        #expect(model.stageText == nil, "no 'Finding the annual report' line while the file loads")
+        #expect(model.edgeState == nil)
         await h.finish(cik)
         #expect(model.snapshot == saved)
         #expect(model.stageText == nil)
@@ -228,6 +231,33 @@ struct ViewModelSnapshotTests {
         h.builder.script(numbers: [.success(Samples.snapshot(metrics: Samples.refreshedMetrics()))])
         #expect(await model.refresh() == nil)
         #expect(model.snapshot?.metrics == Samples.refreshedMetrics())
+    }
+
+    @Test("A refresh keeps the saved copy on screen, with no stage line, until the new one is saved")
+    func refreshKeepsSavedCopy() async throws {
+        let saved = Samples.snapshot(businessText: Samples.business, texts: Samples.written)
+        let h = await CoordinatorHarness.make(saved: [saved])
+        let model = h.snapshotModel(cik: cik)
+        model.appear()
+        await h.finish(cik)
+
+        h.builder.script(numbers: [.success(Samples.snapshot(metrics: Samples.refreshedMetrics()))])
+        h.builder.script(texts: [Samples.rewritten])
+        let texts = CoordinatorGate()
+        h.builder.hold(texts: texts)
+        let refreshing = Task { await model.refresh() }
+        await texts.arrived()
+        #expect(model.isRunning)
+        #expect(model.snapshot == saved, "the new numbers are not shown before the refresh is complete")
+        #expect(model.stageText == nil)
+        #expect(model.edgeState == nil)
+        #expect(model.display?.overview.kind == .text)
+
+        texts.open()
+        #expect(await refreshing.value == nil)
+        #expect(model.snapshot?.metrics == Samples.refreshedMetrics())
+        #expect(model.snapshot?.texts == Samples.rewritten)
+        #expect(!model.isRunning)
     }
 
     // MARK: - Numbers

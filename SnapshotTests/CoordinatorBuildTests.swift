@@ -300,6 +300,64 @@ struct CoordinatorBuildTests {
         #expect(!h.library.contains(cik: cik))
     }
 
+    @Test("A delete during the numbers saves nothing, even when the numbers come back anyway")
+    func deleteDuringNumbers() async throws {
+        let h = await CoordinatorHarness.make()
+        h.builder.scriptNumbersIgnoreCancellation()
+        let numbers = CoordinatorGate()
+        h.builder.hold(numbers: numbers)
+        h.coordinator.open(listing: northvale)
+        await numbers.arrived()
+
+        let task = try #require(h.coordinator.task(for: cik))
+        await h.coordinator.delete(cik: cik)
+        _ = await task.value
+
+        #expect(await h.store.saves.isEmpty, "the cancellation check before the first save")
+        #expect(await h.store.bytes(cik: cik) == nil)
+        #expect(!h.library.contains(cik: cik))
+        #expect(h.builder.businessCalls == 0)
+        let build = try #require(h.coordinator.build(for: cik))
+        #expect(build.snapshot == nil)
+        #expect(build.error == nil, "a cancelled build shows no edge state")
+        #expect(!build.isRunning)
+    }
+
+    @Test("No build starts while the company is being deleted, so nothing is saved after the delete")
+    func noBuildDuringDelete() async throws {
+        let h = await CoordinatorHarness.make()
+        let saving = CoordinatorGate(releasesOnCancel: false)
+        await h.store.hold(save: 2, at: saving)
+        h.coordinator.open(listing: northvale)
+        await saving.arrived()
+        let task = try #require(h.coordinator.task(for: cik))
+
+        // The delete cancels the build, then waits for its save in flight to end.
+        let deleting = Task { await h.coordinator.delete(cik: cik) }
+        while h.coordinator.task(for: cik) != nil { await Task.yield() }
+
+        // Meanwhile the screen comes back, Search opens the company again, and a pull to refresh arrives.
+        h.coordinator.open(listing: northvale)
+        h.coordinator.open(cik: cik)
+        #expect(h.coordinator.task(for: cik) == nil, "no build starts during the delete")
+        #expect(await h.coordinator.refresh(cik: cik) == .failed)
+
+        saving.open()
+        await deleting.value
+        _ = await task.value
+
+        #expect(await h.store.bytes(cik: cik) == nil)
+        #expect(await h.store.saves.count == 2, "the numbers, then the texts in flight; nothing after")
+        #expect(h.builder.numbersCalls == 1)
+        #expect(!h.library.contains(cik: cik))
+
+        // Once the file is gone, opening the company builds it anew.
+        h.coordinator.open(listing: northvale)
+        await h.finish(cik)
+        #expect(h.builder.numbersCalls == 2)
+        #expect(h.library.contains(cik: cik))
+    }
+
     @Test("A delete with no build removes the file and the summary")
     func deleteSaved() async throws {
         let h = await CoordinatorHarness.make(saved: [Samples.snapshot(businessText: Samples.business,

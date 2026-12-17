@@ -171,6 +171,9 @@ nonisolated final class CoordinatorFakeBuilder: SnapshotBuilding {
         /// What `texts` returns when its task was cancelled at the gate. `failed` by default: an adversarial writer
         /// that surfaces the interruption as errors, which the coordinator must never save or show.
         var textsOnCancel = CoordinatorSamples.failed
+        /// The numbers come back even when their task was cancelled at the gate (a step that finished anyway), so only
+        /// the coordinator's own cancellation check stands between them and a save.
+        var numbersIgnoreCancellation = false
         var numbersGate: CoordinatorGate?
         var businessGate: CoordinatorGate?
         var textsGate: CoordinatorGate?
@@ -194,6 +197,7 @@ nonisolated final class CoordinatorFakeBuilder: SnapshotBuilding {
     func script(business: [Result<BusinessText?, any Error>]) { state.withLock { $0.business = business } }
     func script(texts: [CompanyTexts?]) { state.withLock { $0.texts = texts } }
     func script(textsOnCancel: CompanyTexts) { state.withLock { $0.textsOnCancel = textsOnCancel } }
+    func scriptNumbersIgnoreCancellation() { state.withLock { $0.numbersIgnoreCancellation = true } }
 
     func hold(numbers gate: CoordinatorGate?) { state.withLock { $0.numbersGate = gate } }
     func hold(business gate: CoordinatorGate?) { state.withLock { $0.businessGate = gate } }
@@ -202,14 +206,15 @@ nonisolated final class CoordinatorFakeBuilder: SnapshotBuilding {
     // MARK: SnapshotBuilding
 
     func numbers(for listing: CompanyListing) async throws -> CompanySnapshot {
-        let (gate, result) = state.withLock { state -> (CoordinatorGate?, Result<CompanySnapshot, any Error>?) in
+        let (gate, result, ignoresCancellation) = state.withLock {
+            state -> (CoordinatorGate?, Result<CompanySnapshot, any Error>?, Bool) in
             state.calls.append(.numbers(listing.cik))
             let result = state.numbers[min(state.numbersIndex, state.numbers.count - 1)]
             state.numbersIndex += 1
-            return (state.numbersGate, result)
+            return (state.numbersGate, result, state.numbersIgnoreCancellation)
         }
         await gate?.pass()
-        try Task.checkCancellation()
+        if !ignoresCancellation { try Task.checkCancellation() }
         guard let result else {
             var snapshot = CoordinatorSamples.snapshot(listing)
             snapshot.savedAt = Date(timeIntervalSince1970: 0)

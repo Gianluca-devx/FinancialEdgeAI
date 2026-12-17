@@ -1,0 +1,327 @@
+//
+//  StateViews.swift
+//  Snapshot
+//
+//  The small state views shared by the screens (spec, UI and UX: Search's list states, Edge states, the loading stage
+//  line): EdgeStateView, ListStateView, LoadingStageView and SavedMarkView. They take plain values only; every string
+//  comes from Copy and every colour from Theme or the system's grouped backgrounds.
+//
+
+import SwiftUI
+
+// MARK: - Edge state
+
+/// A company that can't be shown: offline and not saved, no annual report, a foreign filer, a fund, numbers not ready,
+/// the SEC limiting requests, or another network error. Styled like the canvas's EdgeStates board: a centred card with
+/// a symbol, a title, the message, a full-width action (Retry or OK) and an optional footnote.
+struct EdgeStateView: View {
+
+    /// `.screen` fills the screen (grouped background, scrolls, the card centred when it fits); `.card` is the card
+    /// alone, for a caller that already scrolls.
+    enum Layout: Equatable {
+        case screen, card
+    }
+
+    let state: Copy.EdgeState
+    let systemImage: String
+    let footnote: String?
+    let layout: Layout
+    let onAction: (() -> Void)?
+
+    /// - Parameters:
+    ///   - state: the copy, from `Copy.Edge.state(for:companyName:)` or `Copy.Edge.offline(companyName:)`.
+    ///   - systemImage: an SF Symbol; nil picks the symbol of the state.
+    ///   - footnote: a line under the action, such as `Copy.Offline.savedCompaniesStillWork(count:)`.
+    ///   - onAction: the Retry or OK action. The button shows only when the state has an action and this is not nil.
+    init(state: Copy.EdgeState, systemImage: String? = nil, footnote: String? = nil, layout: Layout = .screen,
+         onAction: (() -> Void)?) {
+        self.state = state
+        self.systemImage = systemImage ?? Self.symbol(for: state)
+        self.footnote = footnote
+        self.layout = layout
+        self.onAction = onAction
+    }
+
+    var body: some View {
+        switch layout {
+        case .card:
+            card
+        case .screen:
+            ScrollView {
+                card
+                    .padding(16)
+                    .frame(maxWidth: .infinity)
+            }
+            .defaultScrollAnchor(.center, for: .alignment)
+            .scrollBounceBehavior(.basedOnSize)
+            .background(Color(.systemGroupedBackground))
+            .tint(Color(Theme.accent))
+        }
+    }
+
+    private var card: some View {
+        VStack(spacing: 0) {
+            Image(systemName: systemImage)
+                .font(.title)
+                .foregroundStyle(.secondary)
+                .accessibilityHidden(true)
+            Text(state.title)
+                .font(.title3.weight(.semibold))
+                .multilineTextAlignment(.center)
+                .padding(.top, 10)
+                .accessibilityAddTraits(.isHeader)
+            Text(state.message)
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+                .padding(.top, 8)
+            if let actionTitle = state.actionTitle, let onAction {
+                Button(action: onAction) {
+                    Text(actionTitle)
+                        .font(.headline)
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                }
+                .buttonStyle(.borderedProminent)
+                .buttonBorderShape(.roundedRectangle(radius: 12))
+                .tint(Color(Self.prominentButtonTint))
+                .padding(.top, 16)
+            }
+            if let footnote {
+                Text(footnote)
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+                    .padding(.top, 10)
+            }
+        }
+        .padding(20)
+        .frame(maxWidth: .infinity)
+        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+    }
+
+    /// The fill of the prominent buttons of these views (Retry, OK, Get started, Search for a company): the light
+    /// accent in both modes, so the white label keeps at least 4.5:1 in dark mode too. On the dark accent (#4DA3FF) a
+    /// white label has only about 2.6:1. Built from `Theme.accent`, so no new colour value.
+    nonisolated static let prominentButtonTint = ThemeColor(
+        light: Theme.accent.light.hex, dark: Theme.accent.light.hex,
+        lightIncreasedContrast: Theme.accent.lightIncreasedContrast.hex,
+        darkIncreasedContrast: Theme.accent.lightIncreasedContrast.hex)
+
+    /// The symbol of a state, matched by its title (the copy has no other kind).
+    static func symbol(for state: Copy.EdgeState) -> String {
+        switch state.title {
+        case Copy.Offline.title: "wifi.slash"
+        case Copy.Edge.noAnnualReportTitle: "doc.text.magnifyingglass"
+        case Copy.Edge.notSupportedTitle: "doc.questionmark"
+        case Copy.Edge.numbersNotReadyTitle: "clock.arrow.circlepath"
+        case Copy.Edge.blockedTitle: "hourglass"
+        case Copy.Edge.networkTitle: "wifi.exclamationmark"
+        default: "exclamationmark.circle"
+        }
+    }
+}
+
+// MARK: - Company list state (Search)
+
+/// The state of the SEC's company list while it can't be searched: loading, offline with no cached copy, or failed
+/// with Retry. Drawn as a line of text on the screen's background, like the canvas's caption.
+struct ListStateView: View {
+
+    enum State: Equatable {
+        case loading, offlineNoList, failed
+    }
+
+    let state: State
+    let onRetry: (() -> Void)?
+
+    init(state: State, onRetry: (() -> Void)? = nil) {
+        self.state = state
+        self.onRetry = onRetry
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Label {
+                Text(message)
+            } icon: {
+                icon
+            }
+            .font(.subheadline)
+            .foregroundStyle(.secondary)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(message)
+
+            if state == .failed, let onRetry {
+                Button(Copy.retry, action: onRetry)
+                    .font(.subheadline.weight(.semibold))
+                    .buttonStyle(.borderless)
+                    .tint(Color(Theme.accent))
+                    .frame(minHeight: 44)
+                    .contentShape(Rectangle())
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var message: String {
+        switch state {
+        case .loading: Copy.Search.loading
+        case .offlineNoList: Copy.Search.offlineNoCache
+        case .failed: Copy.Search.failed
+        }
+    }
+
+    @ViewBuilder private var icon: some View {
+        switch state {
+        case .loading: ProgressView()
+        case .offlineNoList: Image(systemName: "wifi.slash")
+        case .failed: Image(systemName: "exclamationmark.triangle")
+        }
+    }
+}
+
+// MARK: - Loading stage
+
+/// The stage line while a snapshot loads ("Reading the numbers…"): a small spinner and the text.
+struct LoadingStageView: View {
+    let text: String
+
+    var body: some View {
+        Label {
+            Text(text)
+        } icon: {
+            ProgressView()
+        }
+        .font(.subheadline)
+        .foregroundStyle(.secondary)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(text)
+    }
+}
+
+// MARK: - Saved mark
+
+/// The "Saved" mark of a search row: accent text on the accent tint, sized by its padding.
+struct SavedMarkView: View {
+    let text: String
+
+    @ScaledMetric(relativeTo: .caption) private var horizontalPadding = 8
+    @ScaledMetric(relativeTo: .caption) private var verticalPadding = 3
+
+    init(text: String = Copy.Search.savedMark) {
+        self.text = text
+    }
+
+    var body: some View {
+        Text(text)
+            .font(.caption.weight(.semibold))
+            .foregroundStyle(Color(Theme.accent))
+            .lineLimit(1)
+            .fixedSize()
+            .padding(.horizontal, horizontalPadding)
+            .padding(.vertical, verticalPadding)
+            .background(Color(Theme.accentTint), in: Capsule())
+    }
+}
+
+// MARK: - Previews
+
+#if DEBUG
+extension EdgeStateView {
+    /// Made-up states for the previews and the render test (the canvas's fictional companies).
+    enum PreviewData {
+        static let companyName = "Northwick Biolabs"
+
+        struct Sample: Identifiable {
+            let name: String
+            let state: Copy.EdgeState
+            var id: String { name }
+        }
+
+        /// Every edge state of the spec, with a name for each.
+        static let states: [Sample] = [
+            Sample(name: "Offline", state: Copy.Edge.offline(companyName: companyName)),
+            Sample(name: "NoAnnualReport", state: Copy.Edge.state(for: .noAnnualReport, companyName: companyName)),
+            Sample(name: "ForeignFiler", state: Copy.Edge.state(for: .foreignFiler("20-F"), companyName: companyName)),
+            Sample(name: "UnsupportedFiler", state: Copy.Edge.state(for: .unsupportedFiler, companyName: companyName)),
+            Sample(name: "NumbersNotReady", state: Copy.Edge.state(for: .numbersNotReady, companyName: companyName)),
+            Sample(name: "Blocked", state: Copy.Edge.state(for: .network(.blocked), companyName: companyName)),
+            Sample(name: "Network", state: Copy.Edge.state(for: .network(.http(500)), companyName: companyName)),
+        ]
+
+        static let offlineFootnote = Copy.Offline.savedCompaniesStillWork(count: 3)
+
+        /// The screen of one state, with the canvas's footnote on the offline one.
+        static func screen(_ name: String) -> EdgeStateView {
+            let state = states.first { $0.name == name }?.state ?? states[0].state
+            return EdgeStateView(state: state, footnote: name == "Offline" ? offlineFootnote : nil, onAction: {})
+        }
+
+        /// Every state as a card, one under the other.
+        static var gallery: some View {
+            ScrollView {
+                VStack(spacing: 16) {
+                    ForEach(states) { item in
+                        EdgeStateView(state: item.state, footnote: item.name == "Offline" ? offlineFootnote : nil,
+                                      layout: .card, onAction: {})
+                    }
+                }
+                .padding(16)
+            }
+            .background(Color(.systemGroupedBackground))
+        }
+    }
+}
+
+extension ListStateView {
+    /// The three list states and the other small views, stacked, for the previews and the render test.
+    enum PreviewData {
+        static var gallery: some View {
+            List {
+                Section {
+                    ListStateView(state: .loading)
+                    ListStateView(state: .offlineNoList)
+                    ListStateView(state: .failed, onRetry: {})
+                }
+                Section {
+                    LoadingStageView(text: Copy.SnapshotScreen.stage(.findingReport) ?? "")
+                    LoadingStageView(text: Copy.SnapshotScreen.stage(.readingNumbers) ?? "")
+                    LoadingStageView(text: Copy.SnapshotScreen.stage(.readingDescription) ?? "")
+                    LoadingStageView(text: Copy.SnapshotScreen.stage(.writingSummary) ?? "")
+                }
+                Section {
+                    HStack {
+                        Text(verbatim: "Northvale Instruments")
+                        Spacer()
+                        SavedMarkView()
+                    }
+                }
+            }
+        }
+    }
+}
+
+#Preview("Edge · offline") { EdgeStateView.PreviewData.screen("Offline") }
+#Preview("Edge · offline · dark") { EdgeStateView.PreviewData.screen("Offline").preferredColorScheme(.dark) }
+#Preview("Edge · offline · AX5") {
+    EdgeStateView.PreviewData.screen("Offline").environment(\.dynamicTypeSize, .accessibility5)
+}
+#Preview("Edge · numbers not ready") { EdgeStateView.PreviewData.screen("NumbersNotReady") }
+#Preview("Edge · numbers not ready · dark") {
+    EdgeStateView.PreviewData.screen("NumbersNotReady").preferredColorScheme(.dark)
+}
+#Preview("Edge · numbers not ready · AX5") {
+    EdgeStateView.PreviewData.screen("NumbersNotReady").environment(\.dynamicTypeSize, .accessibility5)
+}
+#Preview("Edge · every state") { EdgeStateView.PreviewData.gallery }
+#Preview("Edge · every state · dark") { EdgeStateView.PreviewData.gallery.preferredColorScheme(.dark) }
+#Preview("Edge · every state · AX5") {
+    EdgeStateView.PreviewData.gallery.environment(\.dynamicTypeSize, .accessibility5)
+}
+#Preview("List states") { ListStateView.PreviewData.gallery }
+#Preview("List states · dark") { ListStateView.PreviewData.gallery.preferredColorScheme(.dark) }
+#Preview("List states · AX5") {
+    ListStateView.PreviewData.gallery.environment(\.dynamicTypeSize, .accessibility5)
+}
+#endif

@@ -42,6 +42,30 @@ struct EdgeStateView: View {
         self.onAction = onAction
     }
 
+    /// A failed build (spec, Edge states): its copy, its symbol and, when the phone was offline, the canvas's line
+    /// "Your N saved companies still work offline." under OK.
+    /// - Parameters:
+    ///   - error: the build's error.
+    ///   - companyName: the company that was opened, for the offline text.
+    ///   - savedCount: the number of saved companies, for the offline footnote (none when 0).
+    ///   - onAction: Retry (numbers not ready, the SEC limiting requests, other network errors) or OK (offline).
+    init(error: BuildError, companyName: String, savedCount: Int = 0, layout: Layout = .screen,
+         onAction: (() -> Void)?) {
+        let isOffline = error == .network(.offline)
+        self.init(state: Copy.Edge.state(for: error, companyName: companyName),
+                  systemImage: Self.symbol(for: error),
+                  footnote: isOffline ? Copy.Offline.savedCompaniesStillWork(count: savedCount) : nil,
+                  layout: layout, onAction: onAction)
+    }
+
+    /// Opening a company that is not saved while offline (no build starts): the canvas's offline text, OK, and the
+    /// saved-companies footnote.
+    init(offlineCompanyName companyName: String, savedCount: Int = 0, layout: Layout = .screen,
+         onAction: (() -> Void)?) {
+        self.init(error: .network(.offline), companyName: companyName, savedCount: savedCount, layout: layout,
+                  onAction: onAction)
+    }
+
     var body: some View {
         switch layout {
         case .card:
@@ -107,15 +131,27 @@ struct EdgeStateView: View {
         lightIncreasedContrast: Theme.accent.lightIncreasedContrast.hex,
         darkIncreasedContrast: Theme.accent.lightIncreasedContrast.hex)
 
-    /// The symbol of a state, matched by its title (the copy has no other kind).
+    /// The symbol of a build error.
+    static func symbol(for error: BuildError) -> String {
+        switch error {
+        case .network(.offline): "wifi.slash"
+        case .noAnnualReport: "doc.text.magnifyingglass"
+        case .foreignFiler, .unsupportedFiler: "doc.questionmark"
+        case .numbersNotReady: "clock.arrow.circlepath"
+        case .network(.blocked): "hourglass"
+        case .network: "wifi.exclamationmark"
+        }
+    }
+
+    /// The symbol of a state given as copy, matched by its title (the copy carries no other kind).
     static func symbol(for state: Copy.EdgeState) -> String {
         switch state.title {
-        case Copy.Offline.title: "wifi.slash"
-        case Copy.Edge.noAnnualReportTitle: "doc.text.magnifyingglass"
-        case Copy.Edge.notSupportedTitle: "doc.questionmark"
-        case Copy.Edge.numbersNotReadyTitle: "clock.arrow.circlepath"
-        case Copy.Edge.blockedTitle: "hourglass"
-        case Copy.Edge.networkTitle: "wifi.exclamationmark"
+        case Copy.Offline.title: symbol(for: .network(.offline))
+        case Copy.Edge.noAnnualReportTitle: symbol(for: .noAnnualReport)
+        case Copy.Edge.notSupportedTitle: symbol(for: .unsupportedFiler)
+        case Copy.Edge.numbersNotReadyTitle: symbol(for: .numbersNotReady)
+        case Copy.Edge.blockedTitle: symbol(for: .network(.blocked))
+        case Copy.Edge.networkTitle: symbol(for: .network(.badData))
         default: "exclamationmark.circle"
         }
     }
@@ -173,7 +209,7 @@ struct ListStateView: View {
 
     @ViewBuilder private var icon: some View {
         switch state {
-        case .loading: ProgressView()
+        case .loading: ProgressView().tint(Color.secondary)
         case .offlineNoList: Image(systemName: "wifi.slash")
         case .failed: Image(systemName: "exclamationmark.triangle")
         }
@@ -191,6 +227,7 @@ struct LoadingStageView: View {
             Text(text)
         } icon: {
             ProgressView()
+                .tint(Color.secondary)
         }
         .font(.subheadline)
         .foregroundStyle(.secondary)
@@ -233,29 +270,31 @@ extension EdgeStateView {
     enum PreviewData {
         static let companyName = "Northwick Biolabs"
 
+        /// The canvas's "Your 3 saved companies still work offline."
+        static let savedCount = 3
+
         struct Sample: Identifiable {
             let name: String
-            let state: Copy.EdgeState
+            let error: BuildError
             var id: String { name }
         }
 
-        /// Every edge state of the spec, with a name for each.
+        /// Every edge state of the spec, with a name for each. "Offline" stands for both offline cases: a company
+        /// opened offline that is not saved, and `network(.offline)` during a build (the same copy).
         static let states: [Sample] = [
-            Sample(name: "Offline", state: Copy.Edge.offline(companyName: companyName)),
-            Sample(name: "NoAnnualReport", state: Copy.Edge.state(for: .noAnnualReport, companyName: companyName)),
-            Sample(name: "ForeignFiler", state: Copy.Edge.state(for: .foreignFiler("20-F"), companyName: companyName)),
-            Sample(name: "UnsupportedFiler", state: Copy.Edge.state(for: .unsupportedFiler, companyName: companyName)),
-            Sample(name: "NumbersNotReady", state: Copy.Edge.state(for: .numbersNotReady, companyName: companyName)),
-            Sample(name: "Blocked", state: Copy.Edge.state(for: .network(.blocked), companyName: companyName)),
-            Sample(name: "Network", state: Copy.Edge.state(for: .network(.http(500)), companyName: companyName)),
+            Sample(name: "Offline", error: .network(.offline)),
+            Sample(name: "NoAnnualReport", error: .noAnnualReport),
+            Sample(name: "ForeignFiler", error: .foreignFiler("20-F")),
+            Sample(name: "UnsupportedFiler", error: .unsupportedFiler),
+            Sample(name: "NumbersNotReady", error: .numbersNotReady),
+            Sample(name: "Blocked", error: .network(.blocked)),
+            Sample(name: "Network", error: .network(.http(500))),
         ]
 
-        static let offlineFootnote = Copy.Offline.savedCompaniesStillWork(count: 3)
-
-        /// The screen of one state, with the canvas's footnote on the offline one.
+        /// The screen of one state, by its name in `states`.
         static func screen(_ name: String) -> EdgeStateView {
-            let state = states.first { $0.name == name }?.state ?? states[0].state
-            return EdgeStateView(state: state, footnote: name == "Offline" ? offlineFootnote : nil, onAction: {})
+            let error = states.first { $0.name == name }?.error ?? states[0].error
+            return EdgeStateView(error: error, companyName: companyName, savedCount: savedCount, onAction: {})
         }
 
         /// Every state as a card, one under the other.
@@ -263,7 +302,7 @@ extension EdgeStateView {
             ScrollView {
                 VStack(spacing: 16) {
                     ForEach(states) { item in
-                        EdgeStateView(state: item.state, footnote: item.name == "Offline" ? offlineFootnote : nil,
+                        EdgeStateView(error: item.error, companyName: companyName, savedCount: savedCount,
                                       layout: .card, onAction: {})
                     }
                 }

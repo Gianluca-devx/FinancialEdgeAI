@@ -71,7 +71,9 @@ struct SearchContentView: View {
         }
         .listStyle(.insetGrouped)
         .listSectionSpacing(.compact)
+        .contentMargins(.top, 8, for: .scrollContent)
         .navigationTitle(Copy.Search.title)
+        .toolbarTitleDisplayMode(.inlineLarge)
         .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: Text(Copy.Search.prompt))
         .autocorrectionDisabled()
         .textInputAutocapitalization(.never)
@@ -133,11 +135,11 @@ struct SearchContentView: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(row.display.title)
                         .font(.body)
-                        .foregroundStyle(.primary)
+                        .foregroundStyle(Color.primary)
                     if let subtitle = row.display.subtitle {
                         Text(subtitle)
                             .font(.footnote)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Color.secondary)
                     }
                     if dynamicTypeSize.isAccessibilitySize, let mark = row.display.savedMark {
                         SavedMarkView(text: mark)
@@ -150,7 +152,7 @@ struct SearchContentView: View {
                 }
                 Image(systemName: "chevron.right")
                     .font(.footnote.weight(.semibold))
-                    .foregroundStyle(.tertiary)
+                    .foregroundStyle(Color(.tertiaryLabel))
                     .accessibilityHidden(true)
             }
             .frame(minHeight: 44)

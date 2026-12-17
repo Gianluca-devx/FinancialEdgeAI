@@ -36,6 +36,7 @@ struct LibraryContentView: View {
             }
         }
         .navigationTitle(Copy.Saved.title)
+        .toolbarTitleDisplayMode(.inlineLarge)
         .tint(Color(Theme.accent))
     }
 
@@ -68,6 +69,7 @@ struct LibraryContentView: View {
         }
         .listStyle(.insetGrouped)
         .listSectionSpacing(.compact)
+        .contentMargins(.top, 0, for: .scrollContent)
     }
 
     /// One saved company: the name, "Annual report 2025 · saved Dec 16", and a disclosure chevron.
@@ -79,15 +81,15 @@ struct LibraryContentView: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(row.display.title)
                         .font(.body)
-                        .foregroundStyle(.primary)
+                        .foregroundStyle(Color.primary)
                     Text(row.display.subtitle)
                         .font(.footnote)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.secondary)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 Image(systemName: "chevron.right")
                     .font(.footnote.weight(.semibold))
-                    .foregroundStyle(.tertiary)
+                    .foregroundStyle(Color(.tertiaryLabel))
                     .accessibilityHidden(true)
             }
             .frame(minHeight: 44)

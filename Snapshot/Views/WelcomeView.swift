@@ -107,8 +107,12 @@ struct WelcomeView: View {
         .accessibilityElement(children: .combine)
     }
 
+    /// The Apple Intelligence card: the iPhone symbol, then the text; at accessibility sizes the symbol goes above.
     private var appleIntelligenceCard: some View {
-        HStack(alignment: .top, spacing: 10) {
+        let layout = dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+            : AnyLayout(HStackLayout(alignment: .top, spacing: 10))
+        return layout {
             Image(systemName: "iphone")
                 .font(.body)
                 .foregroundStyle(.secondary)

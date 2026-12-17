@@ -75,7 +75,7 @@ nonisolated struct SnapshotBuilder: SnapshotBuilding {
     @concurrent
     func businessText(for snapshot: CompanySnapshot) async throws -> BusinessText? {
         let filing = snapshot.filing
-        guard !filing.primaryDocument.trimmingCharacters(in: .whitespaces).isEmpty else { return nil }
+        guard !filing.primaryDocument.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
         let html = try await fetch(SECEndpoints.document(cik: snapshot.cik, accession: filing.accession,
                                                          primaryDocument: filing.primaryDocument))
         let text = FilingText.plainText(fromHTML: html)

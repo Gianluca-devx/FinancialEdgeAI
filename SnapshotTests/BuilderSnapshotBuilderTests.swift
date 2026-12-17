@@ -19,6 +19,12 @@ import Testing
 /// directly in an async context in Swift 6.
 nonisolated func builderIsMainThread() -> Bool { Thread.isMainThread }
 
+/// Blocks the calling thread until the semaphore is signalled or the time runs out; true when it was signalled.
+/// Synchronous, so a main-actor test can hold the main thread with it while the builder runs elsewhere.
+nonisolated func builderBlockThread(until semaphore: DispatchSemaphore, seconds: Double) -> Bool {
+    semaphore.wait(timeout: .now() + seconds) == .success
+}
+
 /// An SEC client with a scripted reply per URL. It records every request and whether it ran on the main thread.
 ///
 /// `data(from:)` is `nonisolated(nonsending)`: it runs on its caller's executor. So the thread it records is the thread
@@ -403,6 +409,26 @@ struct BuilderNumbersTests {
         #expect(snapshot.filing.accession == C.quillonAccession)
     }
 
+    @Test("The fiscal year is the report's label (the facts' fy), not the year of the report date")
+    func fiscalYearFromReport() async throws {
+        // A 53-week year that ends on 3 January 2026: its entries say fy 2025.
+        let rows: [BuilderSEC.Row] = [
+            .init("10-K", C.quillonAccession, filed: "2026-02-27", report: "2026-01-03", document: C.quillonDocument),
+        ]
+        let facts = BuilderSEC.companyFacts(cik: C.quillonCIK, entityName: "Quillon Health, Inc.", usGaap: [
+            "Revenues": ["USD": [
+                BuilderSEC.entry(start: "2024-12-29", end: "2026-01-03", val: 655_000_000, accn: C.quillonAccession,
+                                 fy: 2025, filed: "2026-02-27"),
+            ]],
+        ])
+        let client = BuilderFakeClient(C.quillonReplies(submissions: .data(C.quillonSubmissions(rows: rows)),
+                                                        facts: .data(facts)))
+        let snapshot = try await Self.builder(client).numbers(for: C.quillon)
+        #expect(SECDate.year(of: snapshot.filing.reportDate) == 2026)
+        #expect(snapshot.fiscalYear == 2025)
+        #expect(snapshot.metric(.revenue)?.current == 655_000_000)
+    }
+
     @Test("An entry from the latest 10-K under any tag and any unit is enough")
     func accessionUnderAnyTagAndUnit() async throws {
         let facts = BuilderSEC.companyFacts(cik: C.quillonCIK, entityName: "Quillon Health, Inc.", usGaap: [
@@ -663,7 +689,7 @@ struct BuilderBusinessTextTests {
         #expect(business == nil)
     }
 
-    @Test("No primary document: nil, with no request", arguments: ["", "  "])
+    @Test("No primary document: nil, with no request", arguments: ["", "  ", "\n"])
     func noPrimaryDocument(document: String) async throws {
         let client = BuilderFakeClient([:])
         let business = try await Self.builder(client).businessText(for: C.quillonSnapshot(primaryDocument: document))
@@ -691,6 +717,18 @@ struct BuilderBusinessTextTests {
             try await Self.builder(urlCancelled).businessText(for: C.quillonSnapshot())
         }
         #expect(error?.code == .cancelled)
+    }
+
+    @Test("A task cancelled while the document downloads stops before reading it, even when the data comes back")
+    func documentCancelledTaskStops() async {
+        let html = C.filingHTML(item1: TextSamples.body(160))
+        let client = BuilderFakeClient([C.quillonDocumentURL: .dataAfterCancellation(html)])
+        let builder = Self.builder(client)
+        let task = Task { try await builder.businessText(for: C.quillonSnapshot()) }
+        task.cancel()
+        let result = await task.result
+        #expect(throws: CancellationError.self) { try result.get() }
+        #expect(client.urls == [C.quillonDocumentURL])
     }
 }
 
@@ -747,31 +785,42 @@ struct BuilderTextsTests {
 
 // MARK: - Off the main thread
 
-/// Each check calls the builder from the main actor. The fakes run on their caller's executor, so they record the
-/// main thread if, and only if, the builder's method runs on the main actor (the control test proves the probe).
+/// Two kinds of check, each calling the builder through `any SnapshotBuilding`, as the coordinator does.
+/// - The probes: the fakes run on their caller's executor, so they record the main thread if, and only if, the builder's
+///   method runs on the main actor when the main actor calls it (the control test proves the probes, through the same
+///   protocols the builder uses).
+/// - The blocked main thread: the test holds the main thread while the builder runs from a detached task. The build can
+///   finish only if no step of it, a parse included, waits for the main actor.
 @MainActor
 @Suite("SnapshotBuilder: off the main thread")
 struct BuilderThreadTests {
     typealias C = BuilderCompanies
 
-    @Test("Control: the fake client records the main thread when the main actor calls it directly")
+    static func northwickClient() throws -> BuilderFakeClient {
+        BuilderFakeClient([C.submissionsURL(C.northwick.cik): .data(try C.northwickSubmissions()),
+                           C.factsURL(C.northwick.cik): .data(try C.northwickFacts())])
+    }
+
+    @Test("Control: the probes record the main thread when the main actor calls them through their protocols")
     func probeSeesMainThread() async throws {
         let client = BuilderFakeClient([C.quillonDocumentURL: .data(Data())])
-        _ = try await client.data(from: C.quillonDocumentURL)
+        let fetching: any SECFetching = client
+        _ = try await fetching.data(from: C.quillonDocumentURL)
         #expect(client.calls.map(\.onMainThread) == [true])
 
-        let writer = BuilderProbeWriter(answers: [.overview: "A made-up answer."])
+        let probe = BuilderProbeWriter(answers: [.overview: "A made-up answer."])
+        let writer: any SectionWriter = probe
         _ = writer.availability
         _ = try await writer.write(.overview, from: "A made-up text.")
-        #expect(writer.availabilityReads == [true])
-        #expect(writer.calls.map(\.onMainThread) == [true])
+        #expect(probe.availabilityReads == [true])
+        #expect(probe.calls.map(\.onMainThread) == [true])
     }
 
     @Test("numbers(for:) fetches and parses off the main thread")
     func numbersOffMain() async throws {
-        let client = BuilderFakeClient([C.submissionsURL(C.northwick.cik): .data(try C.northwickSubmissions()),
-                                        C.factsURL(C.northwick.cik): .data(try C.northwickFacts())])
-        _ = try await SnapshotBuilder(client: client).numbers(for: C.northwick)
+        let client = try Self.northwickClient()
+        let builder: any SnapshotBuilding = SnapshotBuilder(client: client)
+        _ = try await builder.numbers(for: C.northwick)
         #expect(client.calls.count == 2)
         #expect(client.calls.allSatisfy { !$0.onMainThread })
     }
@@ -779,9 +828,8 @@ struct BuilderThreadTests {
     @Test("A thrown case is also decided off the main thread")
     func thrownOffMain() async throws {
         let client = BuilderFakeClient(C.quillonReplies(facts: .failure(SECError.notFound)))
-        await #expect(throws: BuildError.numbersNotReady) {
-            try await SnapshotBuilder(client: client).numbers(for: C.quillon)
-        }
+        let builder: any SnapshotBuilding = SnapshotBuilder(client: client)
+        await #expect(throws: BuildError.numbersNotReady) { try await builder.numbers(for: C.quillon) }
         #expect(client.calls.count == 2)
         #expect(client.calls.allSatisfy { !$0.onMainThread })
     }
@@ -789,7 +837,8 @@ struct BuilderThreadTests {
     @Test("businessText(for:) fetches and reads the document off the main thread")
     func businessTextOffMain() async throws {
         let client = BuilderFakeClient([C.quillonDocumentURL: .data(C.filingHTML(item1: TextSamples.body(160)))])
-        let business = try await SnapshotBuilder(client: client).businessText(for: C.quillonSnapshot())
+        let builder: any SnapshotBuilding = SnapshotBuilder(client: client)
+        let business = try await builder.businessText(for: C.quillonSnapshot())
         #expect(business != nil)
         #expect(client.calls.count == 1)
         #expect(client.calls.allSatisfy { !$0.onMainThread })
@@ -799,10 +848,38 @@ struct BuilderThreadTests {
     func textsOffMain() async {
         let writer = BuilderProbeWriter(answers: [.overview: BuilderTextsTests.overviewAnswer,
                                                   .business: BuilderTextsTests.businessAnswer])
-        _ = await SnapshotBuilder(client: BuilderFakeClient([:])).texts(from: BuilderTextsTests.business, writer: writer)
+        let builder: any SnapshotBuilding = SnapshotBuilder(client: BuilderFakeClient([:]))
+        _ = await builder.texts(from: BuilderTextsTests.business, writer: writer)
         #expect(!writer.availabilityReads.isEmpty)
         #expect(writer.availabilityReads.allSatisfy { !$0 })
         #expect(writer.calls.count == 2)
         #expect(writer.calls.allSatisfy { !$0.onMainThread })
+    }
+
+    @Test("numbers(for:) finishes while the main thread is held: no fetch, parse or metric waits for the main actor")
+    func numbersWithMainThreadHeld() async throws {
+        let builder: any SnapshotBuilding = SnapshotBuilder(client: try Self.northwickClient())
+        let done = DispatchSemaphore(value: 0)
+        let task = Task.detached {
+            defer { done.signal() }
+            return try await builder.numbers(for: C.northwick)
+        }
+        #expect(builderBlockThread(until: done, seconds: 10), "the build waited for the main actor")
+        let snapshot = try await task.value
+        #expect(snapshot.metrics.map(\.key) == MetricKey.allCases)
+    }
+
+    @Test("businessText(for:) finishes while the main thread is held: the document is read off the main actor")
+    func businessTextWithMainThreadHeld() async throws {
+        let client = BuilderFakeClient([C.quillonDocumentURL: .data(C.filingHTML(item1: TextSamples.body(160)))])
+        let builder: any SnapshotBuilding = SnapshotBuilder(client: client)
+        let done = DispatchSemaphore(value: 0)
+        let task = Task.detached {
+            defer { done.signal() }
+            return try await builder.businessText(for: C.quillonSnapshot())
+        }
+        #expect(builderBlockThread(until: done, seconds: 10), "the document step waited for the main actor")
+        let business = try await task.value
+        #expect(business?.foundBy == .heading)
     }
 }

@@ -1,0 +1,400 @@
+//
+//  SnapshotView.swift
+//  Snapshot
+//
+//  The snapshot screen's content (spec, UI and UX: "Snapshot"; the canvas board "4 · Snapshot"): the header with the
+//  "Available offline" badge, "In short" and "How it makes money", the six key cards with their legend, More numbers,
+//  "See all numbers" and the footer. It takes plain values only; the wiring step adds the screen that reads the view
+//  model. Pull to refresh calls `refresh`, whose message (if any) shows briefly as a banner.
+//
+
+import SwiftUI
+
+struct SnapshotContentView: View {
+    /// Pull to refresh: returns a message to show briefly ("Couldn't update. Showing the saved copy."), or nil.
+    typealias Refresh = @MainActor () async -> String?
+
+    let display: SnapshotDisplay
+    /// The stage line while the company loads ("Reading the numbers…"); nil once it is done.
+    var stageText: String?
+    var refresh: Refresh
+    var onSelectMetric: (MetricKey) -> Void
+    var onSeeAll: () -> Void
+
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @State private var bannerMessage: String?
+
+    /// - Parameter bannerMessage: a message already showing (for previews and the render test).
+    init(display: SnapshotDisplay, stageText: String? = nil, bannerMessage: String? = nil,
+         refresh: @escaping Refresh = { nil }, onSelectMetric: @escaping (MetricKey) -> Void = { _ in },
+         onSeeAll: @escaping () -> Void = {}) {
+        self.display = display
+        self.stageText = stageText
+        self.refresh = refresh
+        self.onSelectMetric = onSelectMetric
+        self.onSeeAll = onSeeAll
+        _bannerMessage = State(initialValue: bannerMessage)
+    }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                if let stageText {
+                    StageLine(text: stageText)
+                        .padding(.bottom, 12)
+                }
+                header
+                SectionCardView(card: display.overview)
+                    .padding(.top, 24)
+                SectionCardView(card: display.business)
+                    .padding(.top, 24)
+                keyNumbers
+                    .padding(.top, 24)
+                moreNumbers
+                    .padding(.top, 24)
+                footer
+                    .padding(.top, 24)
+            }
+            .padding(.horizontal, 16)
+            .padding(.top, 4)
+            .padding(.bottom, 24)
+        }
+        .background(Color(Theme.groupedBackground))
+        .refreshable { @MainActor in
+            await runRefresh()
+        }
+        .overlay(alignment: .top) {
+            if let bannerMessage {
+                Banner(text: bannerMessage)
+                    .padding(.horizontal, 16)
+                    .padding(.top, 8)
+                    .transition(.move(edge: .top).combined(with: .opacity))
+            }
+        }
+        .task(id: bannerMessage) {
+            guard bannerMessage != nil else { return }
+            try? await Task.sleep(for: .seconds(4))
+            guard !Task.isCancelled else { return }
+            withAnimation { bannerMessage = nil }
+        }
+    }
+
+    private func runRefresh() async {
+        let message = await refresh()
+        withAnimation { bannerMessage = message }
+        if let message {
+            AccessibilityNotification.Announcement(message).post()
+        }
+    }
+
+    // MARK: Header
+
+    private var header: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(display.header.name)
+                .font(.title.bold())
+                .accessibilityAddTraits(.isHeader)
+            if let detail = display.header.detailLine {
+                Text(detail)
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .padding(.top, 4)
+            }
+            Text(display.header.reportLine)
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+                .padding(.top, 8)
+            if let badge = display.header.offlineBadge {
+                OfflineBadgeView(text: badge)
+                    .padding(.top, 10)
+            }
+        }
+        .fixedSize(horizontal: false, vertical: true)
+    }
+
+    // MARK: Key numbers
+
+    private var keyNumbers: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            SectionHeader(text: display.keyNumbersTitle)
+            if let legend = display.legend {
+                Legend(legend: legend)
+                    .padding(.horizontal, 4)
+                    .padding(.top, 6)
+            }
+            cards
+                .padding(.top, 10)
+        }
+    }
+
+    @ViewBuilder
+    private var cards: some View {
+        if dynamicTypeSize.isAccessibilitySize {
+            VStack(spacing: 12) {
+                ForEach(display.keyCards) { card in
+                    MetricCardView(card: card) { onSelectMetric(card.key) }
+                }
+            }
+        } else {
+            Grid(horizontalSpacing: 12, verticalSpacing: 12) {
+                ForEach(Array(stride(from: 0, to: display.keyCards.count, by: 2)), id: \.self) { start in
+                    GridRow {
+                        ForEach(display.keyCards[start..<min(start + 2, display.keyCards.count)]) { card in
+                            MetricCardView(card: card) { onSelectMetric(card.key) }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // MARK: More numbers
+
+    private var moreNumbers: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            SectionHeader(text: display.moreNumbersTitle)
+            VStack(spacing: 0) {
+                ForEach(Array(display.moreNumbers.enumerated()), id: \.element.id) { index, row in
+                    if index > 0 {
+                        Divider().padding(.leading, 16)
+                    }
+                    Button {
+                        onSelectMetric(row.key)
+                    } label: {
+                        MoreNumberRowView(row: row)
+                            .padding(.horizontal, 16)
+                            .padding(.vertical, 10)
+                            .contentShape(.rect)
+                    }
+                    .buttonStyle(.plain)
+                }
+                Divider().padding(.leading, 16)
+                Button(action: onSeeAll) {
+                    HStack(spacing: 12) {
+                        Text(display.seeAllTitle)
+                            .foregroundStyle(Color(Theme.accent))
+                        Spacer(minLength: 0)
+                        Image(systemName: "chevron.right")
+                            .font(.footnote.weight(.semibold))
+                            .foregroundStyle(.tertiary)
+                            .accessibilityHidden(true)
+                    }
+                    .font(.body)
+                    .frame(minHeight: 44)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 4)
+                    .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+            }
+            .background(Color(Theme.cardBackground), in: .rect(cornerRadius: 14, style: .continuous))
+        }
+    }
+
+    // MARK: Footer
+
+    private var footer: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            ForEach(display.footerLines, id: \.self) { line in
+                Text(line)
+            }
+        }
+        .font(.footnote)
+        .foregroundStyle(.secondary)
+        .padding(.horizontal, 4)
+        .fixedSize(horizontal: false, vertical: true)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+// MARK: - Parts
+
+extension SnapshotContentView {
+
+    /// An uppercase section title, as on the canvas ("KEY NUMBERS · 2025").
+    struct SectionHeader: View {
+        let text: String
+
+        var body: some View {
+            Text(text)
+                .font(.footnote.weight(.semibold))
+                .textCase(.uppercase)
+                .foregroundStyle(.secondary)
+                .padding(.horizontal, 4)
+                .accessibilityAddTraits(.isHeader)
+        }
+    }
+
+    /// "Better than 2024" and "Worse than 2024", each after its dot; stacked when they do not fit on one line.
+    struct Legend: View {
+        let legend: LegendDisplay
+
+        @ScaledMetric(relativeTo: .caption) private var dotSize: CGFloat = 10
+
+        var body: some View {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 16) { items }
+                VStack(alignment: .leading, spacing: 6) { items }
+            }
+            .font(.caption)
+            .foregroundStyle(.secondary)
+        }
+
+        @ViewBuilder
+        private var items: some View {
+            item(legend.better, color: Theme.betterDot)
+            item(legend.worse, color: Theme.worseDot)
+        }
+
+        private func item(_ text: String, color: ThemeColor) -> some View {
+            HStack(spacing: 6) {
+                Circle()
+                    .fill(Color(color))
+                    .frame(width: dotSize, height: dotSize)
+                    .accessibilityHidden(true)
+                Text(text)
+                    .fixedSize()
+            }
+        }
+    }
+
+    /// The stage line while a company loads: a spinner and "Reading the numbers…".
+    struct StageLine: View {
+        let text: String
+
+        var body: some View {
+            HStack(spacing: 8) {
+                ProgressView()
+                Text(text)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .font(.footnote)
+            .foregroundStyle(.secondary)
+            .padding(.horizontal, 4)
+            .accessibilityElement(children: .combine)
+        }
+    }
+
+    /// The short message after a pull to refresh.
+    struct Banner: View {
+        let text: String
+
+        var body: some View {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Image(systemName: "info.circle.fill")
+                    .foregroundStyle(Color(Theme.accent))
+                    .accessibilityHidden(true)
+                Text(text)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .font(.subheadline.weight(.medium))
+            .padding(.horizontal, 14)
+            .padding(.vertical, 10)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(.regularMaterial, in: .rect(cornerRadius: 14, style: .continuous))
+            .shadow(color: .black.opacity(0.12), radius: 8, y: 2)
+            .accessibilityElement(children: .combine)
+        }
+    }
+}
+
+// MARK: - The "Available offline" badge
+
+/// The canvas's badge under the header, shown while the company's file exists.
+struct OfflineBadgeView: View {
+    let text: String
+
+    var body: some View {
+        HStack(spacing: 5) {
+            Image(systemName: "arrow.down.circle.fill")
+                .accessibilityHidden(true)
+            Text(text)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .font(.footnote.weight(.semibold))
+        .foregroundStyle(Color(Theme.accent))
+        .padding(.horizontal, 10)
+        .padding(.vertical, 4)
+        .background(Color(Theme.accentTint), in: .capsule)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+// MARK: - Previews
+
+#if DEBUG
+#Preview("Snapshot") {
+    NavigationStack {
+        SnapshotContentView(display: PreviewSamples.display())
+    }
+}
+
+#Preview("Loading") {
+    NavigationStack {
+        SnapshotContentView(display: PreviewSamples.loadingDisplay, stageText: PreviewSamples.loadingStage)
+    }
+}
+
+#Preview("Missing numbers, opening lines") {
+    NavigationStack {
+        SnapshotContentView(display: PreviewSamples.quillonDisplay)
+    }
+}
+
+#Preview("Refresh banner") {
+    NavigationStack {
+        SnapshotContentView(display: PreviewSamples.display(), bannerMessage: Copy.SnapshotScreen.refreshFailed)
+    }
+}
+
+#Preview("Not stated") {
+    NavigationStack {
+        SnapshotContentView(display: PreviewSamples.display(.notStated))
+    }
+}
+
+#Preview("Waiting for Apple Intelligence") {
+    NavigationStack {
+        SnapshotContentView(display: PreviewSamples.display(.waiting))
+    }
+}
+
+#Preview("Description not found") {
+    NavigationStack {
+        SnapshotContentView(display: PreviewSamples.display(.descriptionNotFound))
+    }
+}
+
+#Preview("Failed") {
+    NavigationStack {
+        SnapshotContentView(display: PreviewSamples.display(.failed))
+    }
+}
+
+#Preview("Not written yet") {
+    NavigationStack {
+        SnapshotContentView(display: PreviewSamples.display(.notWrittenIdle, isSaved: false))
+    }
+}
+
+#Preview("Dark") {
+    NavigationStack {
+        SnapshotContentView(display: PreviewSamples.display())
+    }
+    .preferredColorScheme(.dark)
+}
+
+#Preview("AX5") {
+    NavigationStack {
+        SnapshotContentView(display: PreviewSamples.display())
+    }
+    .environment(\.dynamicTypeSize, .accessibility5)
+}
+
+#Preview("Loading, AX5") {
+    NavigationStack {
+        SnapshotContentView(display: PreviewSamples.loadingDisplay, stageText: PreviewSamples.loadingStage)
+    }
+    .environment(\.dynamicTypeSize, .accessibility5)
+}
+#endif

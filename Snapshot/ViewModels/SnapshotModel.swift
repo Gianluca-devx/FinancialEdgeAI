@@ -98,14 +98,18 @@ final class SnapshotModel {
 
     // MARK: - Actions
 
-    /// Starts or joins the company's build. On later appearances it only completes a saved copy (for example once
-    /// Apple Intelligence is on), so a company deleted meanwhile is never saved again by coming back to its screen.
+    /// Starts or joins the company's build. On later appearances (the view also calls it when the app comes back to the
+    /// front or the phone comes online) it completes a saved copy (for example once Apple Intelligence is on), or builds
+    /// a company that was opened offline and could not be shown. A company deleted meanwhile is never saved again by
+    /// coming back to its screen: its build ended with no error.
     func appear() {
         if !hasAppeared {
             hasAppeared = true
             open()
         } else if isSaved {
             coordinator.open(cik: cik)
+        } else if snapshot == nil, build?.error == .network(.offline), connectivity.isOnline {
+            open()
         }
     }
 

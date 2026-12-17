@@ -190,6 +190,63 @@ struct ViewModelSnapshotTests {
         #expect(await h.store.bytes(cik: cik) == nil)
     }
 
+    @Test("After a delete, opening the company again builds it anew: offline it shows the offline text, not the copy")
+    func openAfterDelete() async throws {
+        let saved = Samples.snapshot(businessText: Samples.business, texts: Samples.written)
+        let h = await CoordinatorHarness.make(saved: [saved])
+        let first = h.snapshotModel(northvale)
+        first.appear()
+        await h.finish(cik)
+        await h.coordinator.delete(cik: cik)
+        #expect(first.display != nil, "the open screen keeps the deleted copy, without the badge")
+        #expect(first.display?.header.offlineBadge == nil)
+
+        // Search opens it again while offline: it is not saved, so the offline text shows.
+        h.connectivity.isOnline = false
+        let again = h.snapshotModel(northvale)
+        again.appear()
+        #expect(again.snapshot == nil, "the deleted copy is not shown again")
+        await h.finish(cik)
+        #expect(again.snapshot == nil)
+        #expect(again.display == nil)
+        #expect(again.edgeState == Copy.Edge.offline(companyName: "Northvale Instruments"))
+        #expect(h.builder.calls.isEmpty)
+        #expect(await h.store.bytes(cik: cik) == nil)
+
+        // Online again, the screen builds it anew when it appears.
+        h.connectivity.isOnline = true
+        again.appear()
+        #expect(again.snapshot == nil)
+        #expect(again.edgeState == nil)
+        #expect(again.stageText == Copy.SnapshotScreen.stage(.findingReport))
+        await h.finish(cik)
+        #expect(h.builder.numbersCalls == 1)
+        #expect(h.library.contains(cik: cik))
+        #expect(again.display?.header.offlineBadge == Copy.SnapshotScreen.offlineBadge)
+    }
+
+    @Test("Only an offline failure is built again when the screen appears; other edge states stay",
+          arguments: PresentationSamples.buildErrors)
+    func reappearAfterError(error: BuildError) async throws {
+        let h = await CoordinatorHarness.make()
+        h.builder.script(numbers: [.failure(error), nil])
+        let model = h.snapshotModel(northvale)
+        model.appear()
+        await h.finish(cik)
+        #expect(model.edgeState == Copy.Edge.state(for: error, companyName: "Northvale Instruments"))
+
+        model.appear()
+        await h.finish(cik)
+        if error == .network(.offline) {
+            #expect(h.builder.numbersCalls == 2)
+            #expect(model.edgeState == nil)
+            #expect(model.display != nil)
+        } else {
+            #expect(h.builder.numbersCalls == 1, "Retry, not a new appearance, builds again")
+            #expect(model.edgeState == Copy.Edge.state(for: error, companyName: "Northvale Instruments"))
+        }
+    }
+
     @Test("Coming back to a saved company completes it once Apple Intelligence is on")
     func reappearCompletes() async throws {
         let saved = Samples.snapshot(businessText: Samples.business, texts: Samples.withoutAppleIntelligence)

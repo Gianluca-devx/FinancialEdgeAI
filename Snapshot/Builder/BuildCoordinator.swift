@@ -65,8 +65,10 @@ final class BuildCoordinator {
     @ObservationIgnored private var lastRunID = 0
     /// The CIKs being deleted: no build starts for them until their file is gone (D6 rule 5).
     @ObservationIgnored private var deleting: Set<Int> = []
-    /// The CIKs whose failed texts were written again in this launch (D5 rule 9: once per launch).
-    @ObservationIgnored private var retriedFailedTexts: Set<Int> = []
+    /// The CIKs whose texts failed in this launch, or whose failed texts were written again in this launch: their failed
+    /// texts (and opening lines kept after a failed rewrite) wait for the next launch (D5 rule 9: once per launch after a
+    /// failure).
+    @ObservationIgnored private var textsTriedThisLaunch: Set<Int> = []
 
     /// - Parameter now: the clock of `savedAt`; tests pass a fixed one.
     init(builder: any SnapshotBuilding, store: any CompanyStoring, writer: any SectionWriter, library: Library,
@@ -156,9 +158,16 @@ final class BuildCoordinator {
         var build = builds[cik] ?? CompanyBuild(stage: .done, snapshot: nil, error: nil, isRunning: true)
         build.isRunning = true
         build.error = nil
-        if case .open = job, build.snapshot == nil {
-            // A saved company only loads its file: no "Finding the annual report…" line while it does.
-            build.stage = library.contains(cik: cik) ? .done : .findingReport
+        if case .open = job {
+            if !library.contains(cik: cik) {
+                // Not saved: it is built anew. A copy deleted earlier in this launch is not shown again, so offline
+                // the screen shows the offline text, not the deleted numbers.
+                build.snapshot = nil
+                build.stage = .findingReport
+            } else if build.snapshot == nil {
+                // A saved company only loads its file: no "Finding the annual report…" line while it does.
+                build.stage = .done
+            }
         }
         builds[cik] = build
 
@@ -254,7 +263,7 @@ final class BuildCoordinator {
                 needsWriting(saved.texts[$0], cik: cik, availability: availability)
             }
             guard !sections.isEmpty else { return .updated }
-            if sections.contains(where: { saved.texts[$0] == .failed }) { retriedFailedTexts.insert(cik) }
+            if sections.contains(where: { saved.texts[$0] == .failed }) { textsTriedThisLaunch.insert(cik) }
             return await writeTexts(into: saved, replacing: Set(sections), run: run)
         }
 
@@ -275,9 +284,12 @@ final class BuildCoordinator {
     private func needsWriting(_ text: SectionText?, cik: Int, availability: WriterAvailability) -> Bool {
         switch text {
         case nil: true
-        case .failed: !retriedFailedTexts.contains(cik)
-        // Both are what a save without Apple Intelligence stores (D5 rule 6), so both are rewritten once it is on.
-        case .waitingForAppleIntelligence, .openingLines: availability == .available
+        case .failed: !textsTriedThisLaunch.contains(cik)
+        // What a save without Apple Intelligence stores (D5 rule 6): rewritten once it is on (the copy table: with
+        // Apple Intelligence available, the completion runs and the card shows "Writing…").
+        case .waitingForAppleIntelligence: availability == .available
+        // Opening lines kept after a failed rewrite are tried again in the next launch only.
+        case .openingLines: availability == .available && !textsTriedThisLaunch.contains(cik)
         case .written, .notStated, .descriptionNotFound: false
         }
     }
@@ -299,7 +311,16 @@ final class BuildCoordinator {
         guard !Task.isCancelled else { return .failed }
 
         var texts = snapshot.texts
-        for section in sections { texts[section] = written[section] ?? texts[section] }
+        for section in sections {
+            guard let new = written[section] else { continue }
+            if new == .failed {
+                // Once per launch after a failure (D5 rule 9): not written again until the next launch.
+                textsTriedThisLaunch.insert(cik)
+                // The report's own opening lines are worth more than "couldn't be written": they stay.
+                if case .openingLines = texts[section] { continue }
+            }
+            texts[section] = new
+        }
         let changed = texts != snapshot.texts
         snapshot.texts = texts
         if changed { snapshot.savedAt = stamp() }

@@ -489,6 +489,69 @@ struct CoordinatorBuildTests {
         #expect(h.builder.textsCalls == 2, "once more in the next launch")
     }
 
+    @Test("Texts that fail in this launch are not written again until the next launch")
+    func failedInThisLaunch() async throws {
+        let h = await CoordinatorHarness.make()
+        h.builder.script(texts: [Samples.failed, nil])
+        h.coordinator.open(listing: northvale)
+        await h.finish(cik)
+        let saved = try #require(await h.store.load(cik: cik))
+        #expect(saved.texts == Samples.failed, "a thrown error is stored as failed")
+        #expect(h.builder.textsCalls == 1)
+
+        h.coordinator.open(cik: cik)
+        await h.finish(cik)
+        h.snapshotModel(cik: cik).appear()
+        await h.finish(cik)
+        #expect(h.builder.textsCalls == 1, "not again in the launch where they failed")
+        #expect(await h.store.saves.count == 2)
+
+        let next = await h.relaunched()
+        next.coordinator.open(cik: cik)
+        await next.finish(cik)
+        #expect(h.builder.textsCalls == 2, "once in the next launch")
+        #expect(await h.store.load(cik: cik)?.texts == Samples.written)
+    }
+
+    @Test("Interrupted texts that fail when completed wait for the next launch")
+    func interruptedThenFailed() async throws {
+        let saved = Samples.snapshot(businessText: Samples.business, texts: .pending)
+        let h = await CoordinatorHarness.make(saved: [saved], online: false)
+        h.builder.script(texts: [Samples.failed, nil])
+        h.coordinator.open(cik: cik)
+        await h.finish(cik)
+        #expect(await h.store.load(cik: cik)?.texts == Samples.failed)
+
+        h.coordinator.open(cik: cik)
+        await h.finish(cik)
+        #expect(h.builder.textsCalls == 1)
+    }
+
+    @Test("Opening lines whose rewrite fails are kept, and tried again in the next launch only")
+    func openingLinesKeptOnFailure() async throws {
+        let saved = Samples.snapshot(businessText: Samples.business, texts: Samples.withoutAppleIntelligence)
+        let h = await CoordinatorHarness.make(saved: [saved])
+        h.builder.script(texts: [Samples.failed, nil])
+
+        h.coordinator.open(cik: cik)
+        await h.finish(cik)
+        let stored = try #require(await h.store.load(cik: cik))
+        #expect(stored.texts == CompanyTexts(overview: Samples.withoutAppleIntelligence.overview, business: .failed),
+                "the report's own opening lines stay; the waiting text becomes failed")
+        #expect(h.coordinator.build(for: cik)?.snapshot?.texts == stored.texts)
+        #expect(stored.savedAt == savedAt)
+
+        h.coordinator.open(cik: cik)
+        await h.finish(cik)
+        #expect(h.builder.textsCalls == 1, "neither text is tried again in this launch")
+
+        let next = await h.relaunched()
+        next.coordinator.open(cik: cik)
+        await next.finish(cik)
+        #expect(h.builder.textsCalls == 2)
+        #expect(await h.store.load(cik: cik)?.texts == Samples.written)
+    }
+
     @Test("A failed text written again successfully is saved; the other text is kept")
     func failedRetriedAndSaved() async throws {
         let texts = CompanyTexts(overview: Samples.written.overview, business: .failed)

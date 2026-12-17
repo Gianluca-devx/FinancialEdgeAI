@@ -108,6 +108,14 @@ struct TextFilingTextTests {
         #expect(FilingText.plainText(fromHTML: data) == "\u{201C}Quoted\u{201D} caf\u{E9} caf\u{E9} na\u{EF}ve")
     }
 
+    @Test("Control characters are dropped: raw, from an entity, or a Windows-1252 byte with no character")
+    func controlCharacters() {
+        var data = Data("<p>Sen".utf8)
+        data.append(contentsOf: [0x81, 0x01])                 // an undefined Windows-1252 byte, a C0 control
+        data.append(contentsOf: Array("sors\u{0090}&#129;&#x8D;&#127; ship&#133;</p>".utf8))
+        #expect(FilingText.plainText(fromHTML: data) == "Sensors ship\u{2026}")
+    }
+
     @Test("The made-up filing reads as expected around Item 1")
     func filingFixture() throws {
         let text = FilingText.plainText(fromHTML: try RepoFiles.fixture("Text-filing.html"))

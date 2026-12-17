@@ -105,10 +105,11 @@ private nonisolated struct HTMLScanner {
         }
     }
 
-    /// The soft hyphen, zero-width characters, direction marks and the byte-order mark.
+    /// Control characters (C0 and C1; U+0085 is a space, checked first), the soft hyphen, zero-width characters,
+    /// direction marks and the byte-order mark.
     private static func isInvisible(_ value: UInt32) -> Bool {
         switch value {
-        case 0x00...0x08, 0x0E...0x1F, 0x7F, 0xAD, 0x200B...0x200F, 0x2060, 0xFEFF: true
+        case 0x00...0x08, 0x0E...0x1F, 0x7F...0x9F, 0xAD, 0x200B...0x200F, 0x2060, 0xFEFF: true
         default: false
         }
     }

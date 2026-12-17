@@ -67,6 +67,32 @@ struct TextItem1LocatorTests {
         #expect(found.text == (body + ["Item 2. Properties"] + properties).joined(separator: "\n"))
     }
 
+    static let endLines = ["Item 1A. Risk Factors", "ITEM 1B. UNRESOLVED STAFF COMMENTS", "Item 1C. Cybersecurity",
+                           "Item 2. Properties", "Item 3. Legal Proceedings", "Items 1A and 1B. Risk Factors"]
+
+    @Test("A section ends at Item 1A, 1B, 1C, 2 or 3; a combined one at the same lines except Item 2",
+          arguments: endLines)
+    func sectionEnds(end: String) throws {
+        let body = S.body(200, seed: 28), after = S.body(400, seed: 29)
+        let plain = S.lines(["Item 1. Business"], body, [end], after)
+        #expect(try #require(Item1Locator.businessText(in: plain)).text == body.joined(separator: "\n"))
+
+        let combined = S.lines(["Items 1 and 2. Business and Properties"], body, [end], after)
+        let found = try #require(Item1Locator.businessText(in: combined))
+        let ends = !end.hasPrefix("Item 2.")
+        #expect(found.text == (ends ? body : body + [end] + after).joined(separator: "\n"))
+    }
+
+    @Test("Item 1, Item 4 to Item 16 and Item 2 in a longer number do not end a section",
+          arguments: ["Item 1. Business (continued)", "Item 4. Mine Safety Disclosures", "Item 7. Management's Discussion",
+                      "Item 16. Form 10-K Summary", "Item 21. Exhibits"])
+    func notSectionEnds(line: String) throws {
+        let body = S.body(200, seed: 30), after = S.body(100, seed: 31)
+        let text = S.lines(["Item 1. Business"], body, [line], after, Self.riskFactors)
+        let found = try #require(Item1Locator.businessText(in: text))
+        #expect(found.text == (body + [line] + after).joined(separator: "\n"))
+    }
+
     static let headingVariants: [(line: String, combined: Bool)] = [
         ("ITEMS 1.\u{00A0}AND\u{00A0}2.\u{00A0}\u{00A0}\u{00A0}BUSINESS AND PROPERTIES", true),
         ("Items 1. and 2.\u{00A0}\u{00A0}Business and Properties", true),
@@ -200,8 +226,9 @@ struct TextItem1LocatorTests {
         let three = ["Overview.", "Northvale makes sensors.", "Northvale sells sensors."]
         let two = ["Overview.", "Northvale makes sensors."]
         let long = S.body(200, seed: 21)
-        // The first "Business" line has short lines only within 3 lines; the second has a long one 3 lines down.
-        let text = S.lines(["Business"], three, [S.sentence(20)], ["Business"], two, long)
+        // The first "Business" line has short lines only within 3 lines and a long one 4 lines down, which does not
+        // count; the second has a long one 3 lines down, which does.
+        let text = S.lines(["Business"], three, [S.sentence(30, seed: 27)], ["Business"], two, long)
         let found = try #require(Item1Locator.businessText(in: text))
         #expect(found.text == (two + long).joined(separator: "\n"))
 

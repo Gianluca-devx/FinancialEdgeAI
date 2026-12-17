@@ -2,8 +2,8 @@
 //  TextAppleSectionWriterTests.swift
 //  SnapshotTests
 //
-//  AppleSectionWriter is not unit-tested beyond its prompt loading and its error mapping: the model itself is checked by
-//  the live check on the simulator, and later on the phone.
+//  AppleSectionWriter is not unit-tested beyond its prompt loading, its context guard's arithmetic and its error mapping:
+//  the model itself is checked by the live check on the simulator, and later on the phone.
 //
 
 import Foundation
@@ -35,6 +35,20 @@ struct TextAppleSectionWriterTests {
     @Test("A bundle without the prompt files gives nil")
     func promptsMissing() {
         #expect(AppleSectionWriter.loadPrompts(from: Bundle(for: TestBundleToken.self)) == nil)
+    }
+
+    @Test("The context guard: instructions, prompt and 256 output tokens must fit; 4,096 when no size is reported")
+    func contextGuard() {
+        // 3,000 + 840 + 256 = 4,096: the documented size, used when the model reports 0 or less, is filled exactly.
+        for reported in [0, -1] {
+            #expect(AppleSectionWriter.fits(instructionTokens: 3_000, promptTokens: 840, reportedContextSize: reported))
+            #expect(!AppleSectionWriter.fits(instructionTokens: 3_000, promptTokens: 841, reportedContextSize: reported))
+        }
+        // A reported size is used as it is, larger or smaller than the documented one.
+        #expect(AppleSectionWriter.fits(instructionTokens: 3_000, promptTokens: 841, reportedContextSize: 8_192))
+        #expect(AppleSectionWriter.fits(instructionTokens: 400, promptTokens: 7_536, reportedContextSize: 8_192))
+        #expect(!AppleSectionWriter.fits(instructionTokens: 400, promptTokens: 7_537, reportedContextSize: 8_192))
+        #expect(!AppleSectionWriter.fits(instructionTokens: 400, promptTokens: 1_400, reportedContextSize: 2_048))
     }
 
     @Test("The model's errors map to the contract's (spec Logic); anything else is other")

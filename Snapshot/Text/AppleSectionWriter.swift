@@ -83,19 +83,25 @@ nonisolated struct AppleSectionWriter: SectionWriter {
     /// D5 rule 5: throws `.contextExceeded` when the call cannot fit. When the tokens cannot be counted, the call goes
     /// ahead and the model's own error is mapped instead.
     private static func checkContext(model: SystemLanguageModel, instructions: String, prompt: String) async throws {
-        let reported = model.contextSize
-        let contextSize = reported > 0 ? reported : documentedContextSize
-        let needed: Int
+        let instructionTokens: Int
+        let promptTokens: Int
         do {
-            needed = try await model.tokenCount(for: Instructions(instructions))
-                + model.tokenCount(for: Prompt(prompt))
-                + maximumResponseTokens
+            instructionTokens = try await model.tokenCount(for: Instructions(instructions))
+            promptTokens = try await model.tokenCount(for: Prompt(prompt))
         } catch let error as CancellationError {
             throw error
         } catch {
             return
         }
-        if needed > contextSize { throw SectionWriterError.contextExceeded }
+        guard fits(instructionTokens: instructionTokens, promptTokens: promptTokens,
+                   reportedContextSize: model.contextSize) else { throw SectionWriterError.contextExceeded }
+    }
+
+    /// D5 rule 5: the instructions, the prompt and 256 output tokens fit the context, which is 4,096 tokens when the
+    /// model reports 0 or less.
+    static func fits(instructionTokens: Int, promptTokens: Int, reportedContextSize: Int) -> Bool {
+        let contextSize = reportedContextSize > 0 ? reportedContextSize : documentedContextSize
+        return instructionTokens + promptTokens + maximumResponseTokens <= contextSize
     }
 
     /// The model's errors as the contract names them; `LanguageModelSession.GenerationError` is deprecated and not used.

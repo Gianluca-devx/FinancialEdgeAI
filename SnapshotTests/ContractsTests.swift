@@ -28,7 +28,7 @@ struct ContractsTests {
             isComputed: true, isBasicEPS: false, includesRestrictedCash: false, source: nil, history: [],
             historyBroken: false)
         return CompanySnapshot(
-            schemaVersion: CompanySnapshot.currentSchemaVersion, cik: 1234567, name: "Northvale Instruments, Inc.",
+            schemaVersion: CompanySnapshot.currentSchemaVersion, cik: 9900011, name: "Northvale Instruments, Inc.",
             tickers: ["NVLI"], exchange: "Nasdaq", industry: "Instruments for measuring",
             fiscalYear: 2025, filing: filing, metrics: [revenue, ratio],
             businessText: BusinessText(text: "Northvale Instruments makes sensors.", words: 5, truncated: false,
@@ -77,6 +77,6 @@ struct ContractsTests {
         #expect(SECDate.year(of: try #require(SECDate.parse("2023-01-01"))) == 2023)
         #expect(SECDate.parse("2026-02-31") == nil)
         #expect(SECDate.parse("2026-2-4") == nil)
-        #expect(SECEndpoints.paddedCIK(1234567) == "0001234567")
+        #expect(SECEndpoints.paddedCIK(9900011) == "0009900011")
     }
 }

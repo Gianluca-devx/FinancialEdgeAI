@@ -33,7 +33,7 @@ nonisolated enum MissingReason: Codable, Hashable, Sendable {
     case inputMissing([MetricKey])
     /// A computed value's divisor is zero.
     case divisorZero(MetricKey)
-    /// Debt to equity with equity at or below zero.
+    /// Debt to equity with equity below zero (equity of exactly zero gives `divisorZero`).
     case negativeEquity
 }
 

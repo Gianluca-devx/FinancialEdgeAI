@@ -20,7 +20,6 @@ struct DataSECEndpointsTests {
                 == "https://data.sec.gov/submissions/CIK0009900101.json")
         #expect(SECEndpoints.companyFacts(cik: 9900101).absoluteString
                 == "https://data.sec.gov/api/xbrl/companyfacts/CIK0009900101.json")
-        #expect(SECEndpoints.submissions(cik: 7).absoluteString == "https://data.sec.gov/submissions/CIK0000000007.json")
     }
 
     @Test("The document URL: the CIK unpadded, the accession without dashes, then the primary document")

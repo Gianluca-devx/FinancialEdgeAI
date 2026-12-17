@@ -231,9 +231,9 @@ struct MetricChartView: View {
                     .foregroundStyle(barColor(slot))
                     .cornerRadius(5)
                     .annotation(position: value < 0 ? .bottom : .top, spacing: 4) {
-                        Text(slot.valueText)
+                        Text(MetricCardView.attachingSigns(slot.valueText))
                             .font(slot.isCurrent ? .caption.weight(.semibold) : .caption)
-                            .foregroundStyle(slot.isCurrent ? .primary : .secondary)
+                            .foregroundStyle(slot.isCurrent ? Color.primary : Color(Theme.neutralText))
                             .monospacedDigit()
                             .fixedSize()
                     }
@@ -242,7 +242,7 @@ struct MetricChartView: View {
             }
             if chart.hasNegativeValues {
                 RuleMark(y: .value(metricLabel, 0))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color(Theme.neutralText))
                     .lineStyle(StrokeStyle(lineWidth: 1))
                     .accessibilityHidden(true)
             }
@@ -257,7 +257,7 @@ struct MetricChartView: View {
                         let isCurrent = chart.slots.last?.yearLabel == year
                         Text(year)
                             .font(isCurrent ? .footnote.weight(.semibold) : .footnote)
-                            .foregroundStyle(isCurrent ? .primary : .secondary)
+                            .foregroundStyle(isCurrent ? Color.primary : Color(Theme.neutralText))
                     }
                 }
             }
@@ -269,26 +269,28 @@ struct MetricChartView: View {
 
     private var acrossChart: some View {
         Chart {
+            if chart.hasNegativeValues {
+                RuleMark(x: .value(metricLabel, 0))
+                    .foregroundStyle(Color(Theme.neutralText))
+                    .lineStyle(StrokeStyle(lineWidth: 1))
+                    .accessibilityHidden(true)
+            }
             ForEach(chart.slots) { slot in
                 BarMark(x: .value(metricLabel, slot.value ?? 0), y: .value(Copy.ChartAxis.fiscalYear, slot.yearLabel),
                         height: .fixed(barThickness))
                     .foregroundStyle(barColor(slot))
                     .cornerRadius(4)
                     .annotation(position: .top, alignment: .leading, spacing: 4) {
-                        Text(slot.yearLabel + Copy.separator + slot.valueText)
+                        Text(MetricCardView.attachingSigns(slot.yearLabel + Copy.separator + slot.valueText))
                             .font(slot.isCurrent ? .caption.weight(.semibold) : .caption)
-                            .foregroundStyle(slot.isCurrent ? .primary : .secondary)
+                            .foregroundStyle(slot.isCurrent ? Color.primary : Color(Theme.neutralText))
                             .monospacedDigit()
                             .fixedSize()
+                            .padding(.trailing, 4)
+                            .background(Color(Theme.cardBackground))
                     }
                     .accessibilityLabel(slot.accessibilityLabel)
                     .accessibilityValue(Text(verbatim: ""))
-            }
-            if chart.hasNegativeValues {
-                RuleMark(x: .value(metricLabel, 0))
-                    .foregroundStyle(.secondary)
-                    .lineStyle(StrokeStyle(lineWidth: 1))
-                    .accessibilityHidden(true)
             }
         }
         .chartYScale(domain: years)

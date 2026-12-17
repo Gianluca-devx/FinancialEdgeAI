@@ -50,7 +50,7 @@ struct MetricCardView: View {
                     ChangePillView(pill: pill)
                 }
                 if let extra = card.extraLine {
-                    Text(extra)
+                    Text(Self.attachingSigns(extra))
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .monospacedDigit()
@@ -63,6 +63,24 @@ struct MetricCardView: View {
         .padding(14)
         .background(Color(Theme.cardBackground), in: .rect(cornerRadius: 14, style: .continuous))
         .contentShape(.rect(cornerRadius: 14, style: .continuous))
+    }
+
+    /// Glues a sign to the number after it ("−$0.12", "+9.1%") with a word joiner (U+2060), and the points unit to
+    /// its number ("+1.2 pts") with a no-break space, so a line never breaks inside a value. Neither has a visible
+    /// effect, and VoiceOver reads the accessibility labels instead.
+    nonisolated static func attachingSigns(_ text: String) -> String {
+        var result = ""
+        result.reserveCapacity(text.count + 4)
+        var previous: Character?
+        for character in text {
+            if let previous, "+\u{2212}-".contains(previous), character == "$" || character.isNumber {
+                result.append("\u{2060}")
+            }
+            result.append(character)
+            previous = character
+        }
+        let points = " " + Copy.Change.pointsSuffix
+        return result.replacingOccurrences(of: points, with: "\u{00A0}" + Copy.Change.pointsSuffix)
     }
 
     /// The value's text styles, largest first (the canvas's 22-point semibold, then smaller ones).
@@ -80,25 +98,36 @@ extension MetricCardView {
     /// line in the first text style, the next, smaller style is used. A single word that fits no style is scaled down
     /// rather than cut.
     struct FittingText: View {
+        /// The text as shown, with each sign glued to its number.
         let text: String
+        /// The text as given, for VoiceOver.
+        let spokenText: String
         let styles: [Font]
         var alignment: HorizontalAlignment
+        /// False keeps the whole text on one line (its ideal width is then the whole text, for a row's value).
+        var wraps: Bool
 
-        init(_ text: String, styles: [Font], alignment: HorizontalAlignment = .leading) {
-            self.text = text
+        init(_ text: String, styles: [Font], alignment: HorizontalAlignment = .leading, wraps: Bool = true) {
+            self.text = MetricCardView.attachingSigns(text)
+            self.spokenText = text
             self.styles = styles.isEmpty ? [.body] : styles
             self.alignment = alignment
+            self.wraps = wraps
         }
 
         var body: some View {
             ViewThatFits(in: .horizontal) {
                 ForEach(styles.indices, id: \.self) { index in
-                    candidate(styles[index])
+                    if wraps {
+                        candidate(styles[index])
+                    } else {
+                        Text(text).font(styles[index]).lineLimit(1).fixedSize()
+                    }
                 }
                 lastResort
             }
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel(text)
+            .accessibilityLabel(spokenText)
         }
 
         private var words: [String] {
@@ -130,11 +159,11 @@ extension MetricCardView {
             }
         }
 
-        /// Used only when no style fits: a single word shrinks to fit one line.
+        /// Used only when no style fits: a single word (or a text kept on one line) shrinks to fit.
         private var lastResort: some View {
             Text(text)
                 .font(styles[styles.count - 1])
-                .lineLimit(words.count <= 1 ? 1 : nil)
+                .lineLimit(words.count <= 1 || !wraps ? 1 : nil)
                 .minimumScaleFactor(0.4)
                 .multilineTextAlignment(textAlignment)
                 .frame(maxWidth: .infinity, alignment: frameAlignment)
@@ -160,7 +189,7 @@ struct ChangePillView: View {
                     .font(.system(textStyle, weight: .bold))
                     .imageScale(.small)
             }
-            Text(pill.combinedText)
+            Text(displayText)
                 .font(.system(textStyle, weight: .semibold))
                 .monospacedDigit()
                 .fixedSize(horizontal: false, vertical: true)
@@ -172,6 +201,13 @@ struct ChangePillView: View {
                     in: .rect(cornerRadius: cornerRadius, style: .continuous))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(pill.accessibilityLabel)
+    }
+
+    /// "+9.1% · Better", with the word kept on the line of its " · " so a wrapped pill never ends on a dot.
+    private var displayText: String {
+        let text = MetricCardView.attachingSigns(pill.text)
+        guard let word = pill.word else { return text }
+        return text + Copy.separator.replacingOccurrences(of: "\u{00B7} ", with: "\u{00B7}\u{00A0}") + word
     }
 
     /// The SF Symbol of an arrow; nil when the change rounds to zero.

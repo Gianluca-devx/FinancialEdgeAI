@@ -22,6 +22,7 @@ struct AllNumbersContentView: View {
                             onSelect(row.key)
                         } label: {
                             MoreNumberRowView(row: row, showsChange: true)
+                                .foregroundStyle(Color.primary)
                                 .contentShape(.rect)
                         }
                         .listRowInsets(EdgeInsets(top: 10, leading: 16, bottom: 10, trailing: 16))
@@ -54,20 +55,21 @@ struct MoreNumberRowView: View {
             if dynamicTypeSize.isAccessibilitySize {
                 VStack(alignment: .leading, spacing: 4) {
                     labels
-                    values(alignment: .leading)
+                    values(alignment: .leading, wraps: true)
                 }
                 Spacer(minLength: 0)
             } else {
                 labels
                 Spacer(minLength: 12)
-                values(alignment: .trailing)
+                values(alignment: .trailing, wraps: false)
+                    .fixedSize(horizontal: true, vertical: false)
             }
             Image(systemName: "chevron.right")
                 .font(.footnote.weight(.semibold))
                 .foregroundStyle(.tertiary)
                 .accessibilityHidden(true)
         }
-        .frame(minHeight: 44)
+        .frame(maxWidth: .infinity, minHeight: 44)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(row.accessibilityLabel)
     }
@@ -84,12 +86,11 @@ struct MoreNumberRowView: View {
             }
         }
         .fixedSize(horizontal: false, vertical: true)
-        .layoutPriority(1)
     }
 
-    private func values(alignment: HorizontalAlignment) -> some View {
+    private func values(alignment: HorizontalAlignment, wraps: Bool) -> some View {
         VStack(alignment: alignment, spacing: 4) {
-            MetricCardView.FittingText(row.valueText, styles: Self.valueStyles, alignment: alignment)
+            MetricCardView.FittingText(row.valueText, styles: Self.valueStyles, alignment: alignment, wraps: wraps)
                 .foregroundStyle(.secondary)
                 .monospacedDigit()
             if showsChange, let change = row.change {

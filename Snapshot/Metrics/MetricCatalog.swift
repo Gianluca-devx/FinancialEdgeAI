@@ -1,0 +1,102 @@
+//
+//  MetricCatalog.swift
+//  Snapshot
+//
+//  The tag chains of spec D4, in order, the composite total debt, the EPS kinds and the annual forms of D3 rule 1.
+//
+
+import Foundation
+
+nonisolated enum MetricCatalog {
+
+    /// D3 rule 1: the only forms whose facts count.
+    static let annualForms: Set<String> = ["10-K", "10-K/A", "10-KT", "10-KT/A"]
+
+    /// D3 rule 2: the length of an annual duration, in days from `start` to `end` (52 and 53-week years).
+    static let annualDays: ClosedRange<Int> = 350...380
+
+    /// The unit of a US dollar amount and of EPS (D3 rule 3).
+    static let dollarUnit = "USD"
+    static let perShareUnit = "USD/shares"
+
+    /// The cash tag that includes restricted cash (the detail then says "Includes restricted cash").
+    static let restrictedCashTag = "CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents"
+
+    /// The EPS kinds of D3 rule 5: periods 1 to 4 use only tags of the current value's kind.
+    nonisolated enum EPSKind: Sendable {
+        case diluted, basic
+    }
+
+    static let dilutedEPSTags = ["EarningsPerShareDiluted", "EarningsPerShareBasicAndDiluted"]
+    static let basicEPSTag = "EarningsPerShareBasic"
+
+    /// The kind of an EPS tag; nil for any other tag.
+    static func epsKind(of tag: String) -> EPSKind? {
+        if dilutedEPSTags.contains(tag) { return .diluted }
+        if tag == basicEPSTag { return .basic }
+        return nil
+    }
+
+    /// The tag chain of a reported metric, tried in order (spec D4). Empty for total debt, which is a composite
+    /// (`TotalDebt`), and for the computed metrics.
+    static func chain(for key: MetricKey) -> [String] {
+        switch key {
+        case .revenue:
+            ["Revenues", "RevenueFromContractWithCustomerExcludingAssessedTax",
+             "RevenueFromContractWithCustomerIncludingAssessedTax", "SalesRevenueNet", "SalesRevenueGoodsNet",
+             "SalesRevenueServicesNet", "RevenuesNetOfInterestExpense"]
+        case .operatingIncome:
+            ["OperatingIncomeLoss"]
+        case .netIncome:
+            ["NetIncomeLoss", "NetIncomeLossAvailableToCommonStockholdersBasic", "ProfitLoss"]
+        case .epsDiluted:
+            dilutedEPSTags + [basicEPSTag]
+        case .operatingCashFlow:
+            ["NetCashProvidedByUsedInOperatingActivities",
+             "NetCashProvidedByUsedInOperatingActivitiesContinuingOperations"]
+        case .capitalSpending:
+            ["PaymentsToAcquirePropertyPlantAndEquipment", "PaymentsToAcquireProductiveAssets",
+             "PaymentsForCapitalImprovements", "PaymentsToAcquireOtherPropertyPlantAndEquipment",
+             "PaymentsToAcquireOilAndGasPropertyAndEquipment"]
+        case .interestExpense:
+            ["InterestExpense", "InterestExpenseNonoperating", "InterestExpenseDebt", "InterestAndDebtExpense",
+             "InterestExpenseOperating"]
+        case .cash:
+            ["CashAndCashEquivalentsAtCarryingValue", "Cash", restrictedCashTag]
+        case .currentAssets:
+            ["AssetsCurrent"]
+        case .currentLiabilities:
+            ["LiabilitiesCurrent"]
+        case .shareholdersEquity:
+            ["StockholdersEquity", "StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest"]
+        case .totalDebt, .freeCashFlow, .operatingMargin, .netMargin, .debtToEquity, .currentRatio, .interestCoverage:
+            []
+        }
+    }
+
+    /// The composite total debt of spec D4.
+    nonisolated enum TotalDebt {
+        static let combined = "DebtLongtermAndShorttermCombinedAmount"
+        static let longTermDebt = "LongTermDebt"
+        static let noncurrent = "LongTermDebtNoncurrent"
+        static let currentPortion = "LongTermDebtCurrent"
+        static let shortTermBorrowings = "ShortTermBorrowings"
+        static let commercialPaper = "CommercialPaper"
+
+        /// The long-term part, as branches tried in order. A branch of two tags is the first plus the second when
+        /// present; the first is its anchor (accession, dates, and the tag that must have a value).
+        static let branches: [[String]] = [[combined], [longTermDebt], [noncurrent, currentPortion]]
+
+        /// Every tag the composite reads.
+        static let tags: [String] = [combined, longTermDebt, noncurrent, currentPortion, shortTermBorrowings,
+                                     commercialPaper]
+
+        /// The rule in words.
+        static let description = """
+            DebtLongtermAndShorttermCombinedAmount when present. Otherwise the long-term part (LongTermDebt, or \
+            LongTermDebtNoncurrent plus LongTermDebtCurrent when present), plus ShortTermBorrowings when present, \
+            plus CommercialPaper only when ShortTermBorrowings has no value for the period or is smaller. Missing \
+            when no long-term tag has a value.
+            """
+    }
+}

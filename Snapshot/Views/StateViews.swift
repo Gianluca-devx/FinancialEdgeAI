@@ -66,6 +66,11 @@ struct EdgeStateView: View {
                   onAction: onAction)
     }
 
+    /// The title of the button (Retry or OK): shown only when the state has an action and the caller gave one.
+    var actionTitle: String? {
+        onAction == nil ? nil : state.actionTitle
+    }
+
     var body: some View {
         switch layout {
         case .card:
@@ -99,7 +104,7 @@ struct EdgeStateView: View {
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
                 .padding(.top, 8)
-            if let actionTitle = state.actionTitle, let onAction {
+            if let actionTitle, let onAction {
                 Button(action: onAction) {
                     Text(actionTitle)
                         .font(.headline)
@@ -187,16 +192,25 @@ struct ListStateView: View {
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(message)
 
-            if state == .failed, let onRetry {
-                Button(Copy.retry, action: onRetry)
-                    .font(.subheadline.weight(.semibold))
-                    .buttonStyle(.borderless)
-                    .tint(Color(Theme.accent))
-                    .frame(minHeight: 44)
-                    .contentShape(Rectangle())
+            if showsRetry, let onRetry {
+                // The frame and the shape sit inside the label: a frame outside a button does not widen what can
+                // be tapped, and the target must be at least 44 x 44 points.
+                Button(action: onRetry) {
+                    Text(Copy.retry)
+                        .font(.subheadline.weight(.semibold))
+                        .frame(minWidth: 44, minHeight: 44, alignment: .leading)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.borderless)
+                .tint(Color(Theme.accent))
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// Retry shows only in the failed state, and only when the caller gave the action.
+    var showsRetry: Bool {
+        state == .failed && onRetry != nil
     }
 
     private var message: String {

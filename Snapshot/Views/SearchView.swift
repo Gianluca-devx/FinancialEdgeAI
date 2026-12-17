@@ -23,6 +23,47 @@ struct SearchContentView: View {
         let display: SearchRowDisplay
     }
 
+    /// What the screen shows for its inputs (spec, UI and UX: Search). Pure, so its rules are tested:
+    /// - the caption only once the list is cached (`ready(caption:)` with a caption);
+    /// - the list's state line while it can't be searched;
+    /// - with an empty (or blank) query: the empty hint once the list is ready, and the saved companies;
+    /// - with a query: the no-results text only when the list is ready and nothing was found, else the results.
+    struct Parts: Equatable {
+        let caption: String?
+        let listStateLine: ListStateView.State?
+        let showsEmptyHint: Bool
+        let showsRecent: Bool
+        let showsNoResults: Bool
+        let showsResults: Bool
+
+        init(query: String, listState: ListState, rowCount: Int, recentCount: Int, showsNoResults: Bool) {
+            let isQueryEmpty = query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            let isReady: Bool
+            switch listState {
+            case .ready(let caption):
+                isReady = true
+                self.caption = caption
+                listStateLine = nil
+            case .loading:
+                isReady = false
+                caption = nil
+                listStateLine = .loading
+            case .offlineNoList:
+                isReady = false
+                caption = nil
+                listStateLine = .offlineNoList
+            case .failed:
+                isReady = false
+                caption = nil
+                listStateLine = .failed
+            }
+            showsEmptyHint = isQueryEmpty && isReady
+            showsRecent = isQueryEmpty && recentCount > 0
+            self.showsNoResults = !isQueryEmpty && isReady && showsNoResults && rowCount == 0
+            showsResults = !isQueryEmpty && rowCount > 0
+        }
+    }
+
     @Binding var query: String
     let listState: ListState
     /// The companies found for the query (`SnapshotPresenter.searchRow`).
@@ -39,33 +80,42 @@ struct SearchContentView: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
+        let parts = Parts(query: query, listState: listState, rowCount: rows.count, recentCount: recentRows.count,
+                          showsNoResults: showsNoResults)
         List {
-            listStateSection
-            if isQueryEmpty {
-                if case .ready = listState {
-                    hint(Copy.Search.emptyHint)
+            if let caption = parts.caption {
+                plainRow {
+                    Text(caption)
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                if !recentRows.isEmpty {
-                    Section {
-                        ForEach(recentRows) { row in
-                            rowButton(row)
-                        }
-                    } header: {
-                        Text(Copy.Search.savedHeading)
+            }
+            if let line = parts.listStateLine {
+                plainRow { ListStateView(state: line, onRetry: line == .failed ? onRetry : nil) }
+            }
+            if parts.showsEmptyHint {
+                hint(Copy.Search.emptyHint)
+            }
+            if parts.showsRecent {
+                Section {
+                    ForEach(recentRows) { row in
+                        rowButton(row)
                     }
+                } header: {
+                    Text(Copy.Search.savedHeading)
                 }
-            } else {
-                if showsNoResults {
-                    hint(Copy.Search.noResults)
-                }
-                if !rows.isEmpty {
-                    Section {
-                        ForEach(rows) { row in
-                            rowButton(row)
-                        }
-                    } header: {
-                        Text(Copy.Search.resultsHeading)
+            }
+            if parts.showsNoResults {
+                hint(Copy.Search.noResults)
+            }
+            if parts.showsResults {
+                Section {
+                    ForEach(rows) { row in
+                        rowButton(row)
                     }
+                } header: {
+                    Text(Copy.Search.resultsHeading)
                 }
             }
         }
@@ -80,32 +130,7 @@ struct SearchContentView: View {
         .tint(Color(Theme.accent))
     }
 
-    private var isQueryEmpty: Bool {
-        query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-    }
-
     // MARK: Parts
-
-    /// The caption once the list is cached, or the list's state while it can't be searched.
-    @ViewBuilder private var listStateSection: some View {
-        switch listState {
-        case .ready(let caption?):
-            plainRow {
-                Text(caption)
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-            }
-        case .ready(nil):
-            EmptyView()
-        case .loading:
-            plainRow { ListStateView(state: .loading) }
-        case .offlineNoList:
-            plainRow { ListStateView(state: .offlineNoList) }
-        case .failed:
-            plainRow { ListStateView(state: .failed, onRetry: onRetry) }
-        }
-    }
 
     /// The empty hint or the no-results text, on the screen's background.
     private func hint(_ text: String) -> some View {

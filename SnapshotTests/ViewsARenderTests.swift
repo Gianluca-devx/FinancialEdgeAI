@@ -9,7 +9,8 @@
 //  named <View>-<light|dark|ax5>.png, plus -tall for a long screen drawn 402 x 2400 and -end for one scrolled to its
 //  end.
 //
-//  The contrast suite at the end always runs: the prominent button fill of these views keeps a white label readable.
+//  The suites after it always run: the prominent button fill keeps a white label readable; the edge states built from
+//  a build error (copy, footnote, symbol, button); the Search screen's display rules; Retry in the list states.
 //
 
 import SwiftUI
@@ -18,7 +19,7 @@ import UIKit
 @testable import Snapshot
 
 @MainActor
-@Suite("Views A render (SNAPSHOT_RENDER_DIR only)")
+@Suite("Views A render (SNAPSHOT_RENDER_DIR only)", .serialized)
 struct ViewsARenderTests {
 
     enum Variant: String, CaseIterable {
@@ -218,5 +219,116 @@ struct ViewsAEdgeStateTests {
         #expect(view.state == Copy.Edge.offline(companyName: "Northvale Instruments"))
         #expect(view.footnote == nil)
         #expect(view.systemImage == "wifi.slash")
+    }
+
+    @Test("The button shows only when the state has an action and the caller gave one", arguments: errors)
+    func button(_ error: BuildError) {
+        let withAction = EdgeStateView(error: error, companyName: "Northvale Instruments", onAction: {})
+        let withoutAction = EdgeStateView(error: error, companyName: "Northvale Instruments", onAction: nil)
+        let expected: String? = switch error {
+        case .network(.offline): Copy.ok
+        case .numbersNotReady, .network: Copy.retry
+        case .noAnnualReport, .foreignFiler, .unsupportedFiler: nil
+        }
+        #expect(withAction.actionTitle == expected)
+        #expect(withoutAction.actionTitle == nil)
+    }
+}
+
+// MARK: - The Search screen's display rules
+
+@MainActor
+@Suite("Views A search parts")
+struct ViewsASearchPartsTests {
+
+    typealias Parts = SearchContentView.Parts
+
+    static let caption = Copy.Search.caption
+
+    @Test("An empty query on a cached list: the caption, the empty hint and the saved companies")
+    func emptyQueryReady() {
+        let parts = Parts(query: "", listState: .ready(caption: Self.caption), rowCount: 0, recentCount: 3,
+                          showsNoResults: false)
+        #expect(parts.caption == Self.caption)
+        #expect(parts.listStateLine == nil)
+        #expect(parts.showsEmptyHint)
+        #expect(parts.showsRecent)
+        #expect(!parts.showsNoResults)
+        #expect(!parts.showsResults)
+    }
+
+    @Test("A blank query counts as empty")
+    func blankQuery() {
+        let parts = Parts(query: "  \n", listState: .ready(caption: Self.caption), rowCount: 2, recentCount: 1,
+                          showsNoResults: true)
+        #expect(parts.showsEmptyHint)
+        #expect(parts.showsRecent)
+        #expect(!parts.showsResults)
+        #expect(!parts.showsNoResults)
+    }
+
+    @Test("No caption until the list is cached")
+    func noCaption() {
+        let parts = Parts(query: "", listState: .ready(caption: nil), rowCount: 0, recentCount: 0,
+                          showsNoResults: false)
+        #expect(parts.caption == nil)
+        #expect(parts.showsEmptyHint)
+        #expect(!parts.showsRecent)
+    }
+
+    @Test("While the list can't be searched: its line, no caption and no hint; saved companies still show",
+          arguments: [(SearchContentView.ListState.loading, ListStateView.State.loading),
+                      (.offlineNoList, .offlineNoList), (.failed, .failed)])
+    func notReady(_ state: SearchContentView.ListState, _ line: ListStateView.State) {
+        let parts = Parts(query: "", listState: state, rowCount: 0, recentCount: 2, showsNoResults: false)
+        #expect(parts.listStateLine == line)
+        #expect(parts.caption == nil)
+        #expect(!parts.showsEmptyHint)
+        #expect(parts.showsRecent)
+    }
+
+    @Test("A query with results: the results, and neither the hint nor the saved companies")
+    func results() {
+        let parts = Parts(query: "north", listState: .ready(caption: Self.caption), rowCount: 5, recentCount: 3,
+                          showsNoResults: false)
+        #expect(parts.showsResults)
+        #expect(!parts.showsRecent)
+        #expect(!parts.showsEmptyHint)
+        #expect(!parts.showsNoResults)
+    }
+
+    @Test("No results on a cached list shows the canvas's text")
+    func noResults() {
+        let parts = Parts(query: "zzq", listState: .ready(caption: Self.caption), rowCount: 0, recentCount: 3,
+                          showsNoResults: true)
+        #expect(parts.showsNoResults)
+        #expect(!parts.showsResults)
+        #expect(!parts.showsRecent)
+    }
+
+    @Test("No results never shows while the list is not ready, nor beside rows",
+          arguments: [SearchContentView.ListState.loading, .offlineNoList, .failed])
+    func noResultsNeedsReadyList(_ state: SearchContentView.ListState) {
+        let notReady = Parts(query: "zzq", listState: state, rowCount: 0, recentCount: 0, showsNoResults: true)
+        #expect(!notReady.showsNoResults)
+        let withRows = Parts(query: "zzq", listState: .ready(caption: nil), rowCount: 1, recentCount: 0,
+                             showsNoResults: true)
+        #expect(!withRows.showsNoResults)
+        #expect(withRows.showsResults)
+    }
+}
+
+// MARK: - The company list's states
+
+@MainActor
+@Suite("Views A list states")
+struct ViewsAListStateTests {
+
+    @Test("Retry only in the failed state, and only with an action")
+    func retry() {
+        #expect(ListStateView(state: .failed, onRetry: {}).showsRetry)
+        #expect(!ListStateView(state: .failed, onRetry: nil).showsRetry)
+        #expect(!ListStateView(state: .loading, onRetry: {}).showsRetry)
+        #expect(!ListStateView(state: .offlineNoList, onRetry: {}).showsRetry)
     }
 }

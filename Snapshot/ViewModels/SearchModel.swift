@@ -61,6 +61,9 @@ final class SearchModel {
     private let connectivity: any Connectivity
 
     @ObservationIgnored private var searchTask: Task<Void, Never>?
+    /// Searches started and not ended yet (a cancelled one runs until its answer comes back), and who waits for none.
+    @ObservationIgnored private var runningSearches = 0
+    @ObservationIgnored private var idleWaiters: [CheckedContinuation<Void, Never>] = []
 
     init(directory: any CompanyDirectory, library: Library, connectivity: any Connectivity) {
         self.directory = directory
@@ -164,7 +167,9 @@ final class SearchModel {
             searchedQuery = query
             return
         }
+        runningSearches += 1
         searchTask = Task {
+            defer { searchEnded() }
             let found = await directory.search(query, limit: CompanySearch.maximumResults)
             guard !Task.isCancelled else { return }
             listings = found
@@ -172,12 +177,18 @@ final class SearchModel {
         }
     }
 
-    /// Waits until the latest search has ended; tests await it.
+    private func searchEnded() {
+        runningSearches -= 1
+        guard runningSearches == 0 else { return }
+        let waiters = idleWaiters
+        idleWaiters = []
+        for waiter in waiters { waiter.resume() }
+    }
+
+    /// Waits until every search started so far has ended, cancelled ones included; tests await it.
     func searchFinished() async {
-        while let task = searchTask {
-            await task.value
-            if searchTask == task { return }
-        }
+        guard runningSearches > 0 else { return }
+        await withCheckedContinuation { idleWaiters.append($0) }
     }
 
     private nonisolated static func isBlank(_ text: String) -> Bool {

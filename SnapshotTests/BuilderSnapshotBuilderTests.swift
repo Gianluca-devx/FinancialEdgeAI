@@ -4,8 +4,9 @@
 //
 //  SnapshotBuilder with a fake SEC client (spec Tests > SnapshotBuilder): every thrown case, the success path, the
 //  document path, the texts, cancellation, and the work kept off the main thread. Every company, CIK, accession and
-//  number is made up (Northwick Biolabs, Quillon Health, Fjordane Shipping, Tessaly Income Fund; CIKs 9,900,301 and up,
-//  numbers the SEC has not assigned).
+//  number is made up (Northwick Biolabs, Quillon Health, Fjordane Shipping, Tessaly Income Fund, Brindlemoor Freight
+//  Systems, and the Data module's Ostrava Mining Trust; CIKs 9,900,107 and 9,900,301 and up, numbers the SEC has not
+//  assigned).
 //
 
 import Foundation
@@ -35,6 +36,11 @@ nonisolated final class BuilderFakeClient: SECFetching {
         case failure(any Error)
         /// Waits until the task is cancelled (at most 10 s), then returns the data anyway.
         case dataAfterCancellation(Data)
+        /// Cancels the task that made the request (the reply runs in it), then returns the data anyway.
+        case cancelTaskThenReturn(Data)
+        /// Cancels the task that made the request, then fails with the error, as a request that failed in the same
+        /// moment would.
+        case cancelTaskThenThrow(any Error)
     }
 
     nonisolated struct Call: Equatable, Sendable {
@@ -70,6 +76,12 @@ nonisolated final class BuilderFakeClient: SECFetching {
         case .dataAfterCancellation(let data):
             for _ in 0..<2_000 where !Task.isCancelled { try? await Task.sleep(for: .milliseconds(5)) }
             return data
+        case .cancelTaskThenReturn(let data):
+            withUnsafeCurrentTask { $0?.cancel() }
+            return data
+        case .cancelTaskThenThrow(let error):
+            withUnsafeCurrentTask { $0?.cancel() }
+            throw error
         case nil:
             Issue.record("Unscripted request: \(url.absoluteString)")
             throw SECError.http(599)
@@ -397,6 +409,32 @@ struct BuilderNumbersTests {
         #expect(snapshot.name == "QUILLON HEALTH INC")
     }
 
+    @Test("A blank listing exchange falls back to the profile's first exchange", arguments: ["", "  "])
+    func blankExchangeFallback(exchange: String) async throws {
+        let listing = CompanyListing(cik: C.quillonCIK, name: "QUILLON HEALTH INC", tickers: ["QLHC"],
+                                     exchange: exchange)
+        let client = BuilderFakeClient(C.quillonReplies(
+            submissions: .data(C.quillonSubmissions(exchanges: ["Nasdaq", "OTC"]))))
+        let snapshot = try await Self.builder(client).numbers(for: listing)
+        #expect(snapshot.exchange == "Nasdaq")
+    }
+
+    @Test("The name and the exchange are kept without the white space around them")
+    func trimmedNameAndExchange() async throws {
+        let listing = CompanyListing(cik: C.quillonCIK, name: "QUILLON HEALTH INC", tickers: ["QLHC"],
+                                     exchange: " NYSE ")
+        let client = BuilderFakeClient(C.quillonReplies(
+            submissions: .data(C.quillonSubmissions(name: "  Quillon Health, Inc.\n"))))
+        let snapshot = try await Self.builder(client).numbers(for: listing)
+        #expect(snapshot.name == "Quillon Health, Inc.")
+        #expect(snapshot.exchange == "NYSE")
+
+        let noExchange = CompanyListing(cik: C.quillonCIK, name: "QUILLON HEALTH INC", tickers: ["QLHC"], exchange: nil)
+        let fallback = BuilderFakeClient(C.quillonReplies(
+            submissions: .data(C.quillonSubmissions(exchanges: [" Nasdaq\n"]))))
+        #expect(try await Self.builder(fallback).numbers(for: noExchange).exchange == "Nasdaq")
+    }
+
     @Test("A 10-K is read even when a newer 20-F comes before it")
     func tenKAfterForeignForm() async throws {
         let rows: [BuilderSEC.Row] = [
@@ -630,6 +668,56 @@ struct BuilderNumbersTests {
         #expect(throws: CancellationError.self) { try result.get() }
         #expect(client.urls == [C.submissionsURL(C.quillonCIK)])
     }
+
+    @Test("A task cancelled during the facts request stops before reading them, even when they come back")
+    func cancelledDuringFactsStops() async {
+        let client = BuilderFakeClient(C.quillonReplies(facts: .cancelTaskThenReturn(C.quillonFacts())))
+        let builder = Self.builder(client)
+        let result = await Task { try await builder.numbers(for: C.quillon) }.result
+        #expect(throws: CancellationError.self) { try result.get() }
+        #expect(client.urls == [C.submissionsURL(C.quillonCIK), C.factsURL(C.quillonCIK)])
+    }
+
+    nonisolated struct CancelledFailure: Sendable, CustomTestStringConvertible {
+        let stage: ErrorCase.Stage
+        let thrown: any Error
+        var testDescription: String { "\(stage): \(thrown)" }
+    }
+
+    nonisolated static let cancelledFailures: [CancelledFailure] = [
+        CancelledFailure(stage: .submissions, thrown: SECError.http(503)),
+        CancelledFailure(stage: .submissions, thrown: SECError.notFound),
+        CancelledFailure(stage: .facts, thrown: SECError.notFound),
+        CancelledFailure(stage: .facts, thrown: SECError.offline),
+        CancelledFailure(stage: .facts, thrown: URLError(.timedOut)),
+        CancelledFailure(stage: .facts, thrown: BuilderOddError()),
+    ]
+
+    @Test("A task cancelled while its request fails another way stops with CancellationError, never a build error",
+          arguments: cancelledFailures)
+    func cancelledFailureIsCancellation(_ failure: CancelledFailure) async {
+        let replies = failure.stage == .submissions
+            ? C.quillonReplies(submissions: .cancelTaskThenThrow(failure.thrown))
+            : C.quillonReplies(facts: .cancelTaskThenThrow(failure.thrown))
+        let client = BuilderFakeClient(replies)
+        let builder = Self.builder(client)
+        let result = await Task { try await builder.numbers(for: C.quillon) }.result
+        #expect(throws: CancellationError.self) { try result.get() }
+        let expectedURLs = failure.stage == .submissions
+            ? [C.submissionsURL(C.quillonCIK)] : [C.submissionsURL(C.quillonCIK), C.factsURL(C.quillonCIK)]
+        #expect(client.urls == expectedURLs)
+    }
+
+    @Test("A cancelled task's URLError.cancelled is still rethrown as it is", arguments: [ErrorCase.Stage.submissions, .facts])
+    func cancelledTaskURLCancellation(stage: ErrorCase.Stage) async {
+        let replies = stage == .submissions
+            ? C.quillonReplies(submissions: .cancelTaskThenThrow(URLError(.cancelled)))
+            : C.quillonReplies(facts: .cancelTaskThenThrow(URLError(.cancelled)))
+        let builder = Self.builder(BuilderFakeClient(replies))
+        let result = await Task { try await builder.numbers(for: C.quillon) }.result
+        let error = #expect(throws: URLError.self) { try result.get() }
+        #expect(error?.code == .cancelled)
+    }
 }
 
 // MARK: - businessText(for:)
@@ -727,6 +815,16 @@ struct BuilderBusinessTextTests {
         let task = Task { try await builder.businessText(for: C.quillonSnapshot()) }
         task.cancel()
         let result = await task.result
+        #expect(throws: CancellationError.self) { try result.get() }
+        #expect(client.urls == [C.quillonDocumentURL])
+    }
+
+    @Test("A task cancelled while the document request fails stops with CancellationError, never a build error",
+          arguments: [SECError.notFound, .offline, .http(502)])
+    func documentCancelledFailureIsCancellation(thrown: SECError) async {
+        let client = BuilderFakeClient([C.quillonDocumentURL: .cancelTaskThenThrow(thrown)])
+        let builder = Self.builder(client)
+        let result = await Task { try await builder.businessText(for: C.quillonSnapshot()) }.result
         #expect(throws: CancellationError.self) { try result.get() }
         #expect(client.urls == [C.quillonDocumentURL])
     }

@@ -11,7 +11,8 @@
 import Foundation
 
 /// Builds a company's snapshot from the SEC's files. Throws `BuildError`; a cancellation (`CancellationError` or
-/// `URLError.cancelled`) is rethrown as it is, never wrapped.
+/// `URLError.cancelled`) is rethrown as it is, never wrapped, and a task cancelled during a request stops with
+/// `CancellationError` whatever the request returned.
 nonisolated struct SnapshotBuilder: SnapshotBuilding {
     private let client: any SECFetching
     private let now: @Sendable () -> Date
@@ -91,14 +92,17 @@ nonisolated struct SnapshotBuilder: SnapshotBuilding {
     // MARK: - Errors
 
     /// One SEC request. A cancellation is rethrown as it is; `SECError.notFound` becomes `notFound` when one is given;
-    /// any other error becomes `BuildError.network`. A cancelled task stops here even when the data came back, so a
-    /// cancelled build never parses a large file.
+    /// any other error becomes `BuildError.network`. A cancelled task stops here with `CancellationError` even when the
+    /// data came back, so a cancelled build never parses a large file, and even when the request failed another way
+    /// (a 503 that arrived as the task was cancelled), so a cancelled build never reports a network error.
     private func fetch(_ url: URL, notFound: BuildError? = nil) async throws -> Data {
         let data: Data
         do {
             data = try await client.data(from: url)
         } catch {
-            throw Self.buildError(from: error, notFound: notFound)
+            let mapped = Self.buildError(from: error, notFound: notFound)
+            if mapped is BuildError { try Task.checkCancellation() }
+            throw mapped
         }
         try Task.checkCancellation()
         return data
@@ -120,7 +124,7 @@ nonisolated struct SnapshotBuilder: SnapshotBuilding {
     /// - any other `URLError` (only a client other than `SECClient` throws one): `.network` of the SEC client's own
     ///   mapping, `.offline` for the offline codes;
     /// - anything else: `.network(.badData)`.
-    static func buildError(from error: any Error, notFound: BuildError? = nil) -> any Error {
+    private static func buildError(from error: any Error, notFound: BuildError?) -> any Error {
         switch error {
         case is CancellationError:
             return error
@@ -138,18 +142,20 @@ nonisolated struct SnapshotBuilder: SnapshotBuilding {
     // MARK: - Helpers
 
     /// Whether any `us-gaap` entry, under any tag and unit, carries the accession.
-    static func hasEntry(from accession: String, in facts: CompanyFacts) -> Bool {
+    private static func hasEntry(from accession: String, in facts: CompanyFacts) -> Bool {
         facts.usGaap.values.contains { units in
             units.values.contains { entries in entries.contains { $0.accession == accession } }
         }
     }
 
     /// The date rounded down to whole seconds since 1970, as the store keeps it.
-    static func wholeSeconds(_ date: Date) -> Date {
+    private static func wholeSeconds(_ date: Date) -> Date {
         Date(timeIntervalSince1970: date.timeIntervalSince1970.rounded(.down))
     }
 
+    /// The string without its surrounding white space; nil when nothing else is left.
     private static func nonEmpty(_ string: String) -> String? {
-        string.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : string
+        let trimmed = string.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? nil : trimmed
     }
 }

@@ -167,6 +167,15 @@ struct ViewModelSnapshotTests {
         #expect(model.edgeState == Copy.Edge.offline(companyName: Copy.Company.unknownName))
     }
 
+    @Test("The view models' own string has no advice words and no FY label")
+    func ownCopy() {
+        for text in [Copy.Company.unknownName, Copy.Edge.offline(companyName: Copy.Company.unknownName).message] {
+            #expect(!text.isEmpty)
+            #expect(PresentationCopyTests.adviceWords(in: text).isEmpty, "\(text)")
+            #expect(!PresentationCopyTests.usesFY(text), "\(text)")
+        }
+    }
+
     // MARK: - Badge and delete
 
     @Test("The badge drops after a delete, and coming back to the screen does not save it again")

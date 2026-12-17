@@ -369,6 +369,24 @@ struct CoordinatorBuildTests {
         #expect(h.builder.calls.isEmpty)
     }
 
+    @Test("A company opened by CIK after its delete is built anew from what was on screen, not shown from memory")
+    func openByCIKAfterDelete() async throws {
+        let saved = Samples.snapshot(businessText: Samples.business, texts: Samples.written)
+        let h = await CoordinatorHarness.make(saved: [saved])
+        h.coordinator.open(cik: cik)
+        await h.finish(cik)
+        await h.coordinator.delete(cik: cik)
+        #expect(h.coordinator.build(for: cik)?.snapshot == saved, "the open screen keeps its copy")
+
+        h.coordinator.open(cik: cik)
+        #expect(h.coordinator.build(for: cik)?.snapshot == nil)
+        #expect(h.coordinator.build(for: cik)?.stage == .findingReport)
+        await h.finish(cik)
+        #expect(h.builder.calls == [.numbers(cik), .businessText(cik), .texts(.available)])
+        #expect(h.coordinator.build(for: cik)?.error == nil)
+        #expect(h.library.contains(cik: cik))
+    }
+
     // MARK: - Completing a saved copy
 
     @Test("A saved copy is shown and not rebuilt")

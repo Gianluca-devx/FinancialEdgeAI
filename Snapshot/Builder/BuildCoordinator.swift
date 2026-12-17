@@ -155,13 +155,15 @@ final class BuildCoordinator {
     private func start(_ cik: Int, _ job: Job) -> Task<RefreshOutcome, Never> {
         lastRunID += 1
         let id = lastRunID
+        var job = job
         var build = builds[cik] ?? CompanyBuild(stage: .done, snapshot: nil, error: nil, isRunning: true)
         build.isRunning = true
         build.error = nil
-        if case .open = job {
+        if case .open(let listing) = job {
             if !library.contains(cik: cik) {
                 // Not saved: it is built anew. A copy deleted earlier in this launch is not shown again, so offline
-                // the screen shows the offline text, not the deleted numbers.
+                // the screen shows the offline text, not the deleted numbers. What it says of the company is kept.
+                job = .open(listing ?? knownListing(cik: cik))
                 build.snapshot = nil
                 build.stage = .findingReport
             } else if build.snapshot == nil {

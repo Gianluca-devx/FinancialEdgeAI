@@ -307,6 +307,23 @@ struct PresentationCopyTests {
             }
         }
         strings.append(SnapshotPresenter.savedRow(for: S.snapshot(), timeZone: TimeZone(identifier: "UTC")!).text)
+        strings += [1, 3].map(Copy.Saved.summary)
+        for row in [SnapshotPresenter.recentRow(name: "Larkspur Software", ticker: "LKSW", fiscalYear: 2025),
+                    SnapshotPresenter.searchRow(for: CompanyListing(cik: 9_876_543, name: "Northvale Instruments",
+                                                                    tickers: ["NVLI"], exchange: "Nasdaq"),
+                                                isSaved: true)] {
+            strings += [row.title, row.accessibilityLabel] + [row.subtitle, row.savedMark].compactMap { $0 }
+        }
+        // The lines that only some metrics produce: a revised source, computed and basic values with no prior year.
+        let revisedSource = S.source("Revenues", accession: "0009876543-26-000011", form: "10-K/A",
+                                     filed: S.date("2026-03-03"))
+        let revised = S.reported(.revenue, 4_215_000_000, 3_859_000_000, tag: "Revenues", source: revisedSource)
+        strings += SnapshotPresenter.detail(.revenue, in: S.snapshot(replacing: revised)).sourceRows.map(\.value)
+        for metric in [S.computed(.debtToEquity, 0.40, nil),
+                       S.reported(.epsDiluted, 0.35, nil, tag: "EarningsPerShareBasic", isBasicEPS: true)] {
+            let card = MetricPresenter.card(metric, fiscalYear: 2025, metrics: S.metrics)
+            strings += [card.accessibilityLabel] + [card.extraLine].compactMap { $0 }
+        }
         strings += Theme.pairs.map(\.name)
         return strings
     }

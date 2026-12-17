@@ -235,6 +235,28 @@ struct PresentationMetricPresenterTests {
                                                             value: "Revised in Form 10-K/A filed Mar 3, 2026"))
     }
 
+    @Test("A computed value whose input was revised names the amendment")
+    func revisedInput() {
+        let source = S.source("NetCashProvidedByUsedInOperatingActivities", accession: "0009876543-26-000011",
+                              form: "10-K/A", filed: S.date("2026-03-03"))
+        let input = S.reported(.operatingCashFlow, 690_000_000, 600_000_000,
+                               tag: "NetCashProvidedByUsedInOperatingActivities", source: source)
+        let detail = SnapshotPresenter.detail(.freeCashFlow, in: S.snapshot(replacing: input))
+        #expect(detail.sourceRows.first == DetailRowDisplay(label: "Report",
+                                                            value: "Revised in Form 10-K/A filed Mar 3, 2026"))
+        // The other computed values keep the filing's own line.
+        #expect(SnapshotPresenter.detail(.currentRatio, in: S.snapshot(replacing: input)).sourceRows.first
+                == DetailRowDisplay(label: "Report", value: "Form 10-K \u{00B7} fiscal year 2025"))
+    }
+
+    @Test("Net income with no net margin falls back to the prior-year line")
+    func netIncomeWithoutMargin() {
+        let noMargin = S.computed(.netMargin, nil, nil, missing: .divisorZero(.revenue))
+        let metrics = S.metrics.map { $0.key == .netMargin ? noMargin : $0 }
+        let card = MetricPresenter.card(S.metric(.netIncome), fiscalYear: 2025, metrics: metrics)
+        #expect(card.extraLine == "2024: $361M")
+    }
+
     @Test("An instant value reads On <date>, and restricted cash is noted")
     func instant() {
         let detail = SnapshotPresenter.detail(.cash, in: S.snapshot())

@@ -67,6 +67,16 @@ struct PresentationChangeCalculatorTests {
         #expect(eps.text == "+$0.47 from \(Self.minus)$0.12")
     }
 
+    @Test("A prior so close to 0 that the percent overflows shows the absolute change, never inf")
+    func priorTooSmallForPercent() {
+        let change = ChangeCalculator.change(for: .revenue, current: 1_000_000_000, previous: 1e-310, previousYear: 2024)
+        #expect(change.kind == .absolute)
+        #expect(change.text == "+$1.00B from $0")
+        #expect(change.arrow == .up)
+        #expect(change.tone == .better)
+        #expect(!change.text.lowercased().contains("inf") && !change.text.lowercased().contains("nan"))
+    }
+
     @Test("A ratio shows the difference with 2 decimals")
     func ratio() {
         let debt = ChangeCalculator.change(for: .debtToEquity, current: 0.40, previous: 0.49, previousYear: 2024)

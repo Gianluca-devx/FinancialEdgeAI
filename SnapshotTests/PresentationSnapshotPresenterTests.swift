@@ -143,5 +143,12 @@ struct PresentationSnapshotPresenterTests {
         let recent = SnapshotPresenter.recentRow(name: "Larkspur Software", ticker: "LKSW", fiscalYear: 2025)
         #expect(recent.subtitle == "LKSW \u{00B7} Annual report 2025")
         #expect(recent.accessibilityLabel == "Larkspur Software, LKSW, Annual report 2025")
+
+        // Odd input: no ticker at all leaves the missing part out, with no stray separator.
+        #expect(SnapshotPresenter.recentRow(name: "Larkspur Software", ticker: nil, fiscalYear: 2025).subtitle
+                == "Annual report 2025")
+        let bare = CompanyListing(cik: 9_870_002, name: "Larkspur Software", tickers: [], exchange: nil)
+        #expect(SnapshotPresenter.searchRow(for: bare, isSaved: false).subtitle == nil)
+        #expect(SnapshotPresenter.searchRow(for: bare, isSaved: false).accessibilityLabel == "Larkspur Software")
     }
 }

@@ -98,8 +98,9 @@ nonisolated enum ChangeCalculator {
         let absoluteText = isPerShare ? MoneyFormatter.signedPerShare(delta) : MoneyFormatter.signedAmount(delta)
         let absoluteSpoken = isPerShare ? MoneyFormatter.spokenPerShare(abs(delta)) : MoneyFormatter.spokenAmount(abs(delta))
         let versus = Copy.Detail.versus(previousYear: previousYear)
-        if previous > 0 {
-            let percent = delta / previous * 100
+        // A prior so close to 0 that the percent overflows is shown as the absolute change, never as "inf%".
+        let percent = previous > 0 ? delta / previous * 100 : .nan
+        if previous > 0, percent.isFinite {
             let percentText = MoneyFormatter.signedNumber(percent, decimals: 1) + "%"
             let percentSpoken = MoneyFormatter.spokenPercent(abs(percent))
             let zeroDelta = MoneyFormatter.isZero(absoluteText)

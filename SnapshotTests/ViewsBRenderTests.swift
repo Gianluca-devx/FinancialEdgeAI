@@ -249,3 +249,45 @@ struct ViewsBRenderTests {
         try #require(image.pngData()).write(to: url)
     }
 }
+
+// MARK: - Values kept whole
+
+/// The invisible marks that keep a value on one line: always on in the views, so tested in every run.
+@Suite("Views B, values kept whole")
+struct ViewsBWholeNumbersTests {
+
+    static let joiner = "\u{2060}"
+    static let space = "\u{00A0}"
+
+    static func visible(_ text: String) -> String {
+        text.replacingOccurrences(of: joiner, with: "").replacingOccurrences(of: space, with: " ")
+    }
+
+    @Test func signsStayOnTheirNumbers() {
+        #expect(MetricCardView.keepingNumbersWhole("\u{2212}$0.12") == "\u{2212}\(Self.joiner)$0.12")
+        #expect(MetricCardView.keepingNumbersWhole("+9.1%") == "+\(Self.joiner)9.1%")
+        #expect(MetricCardView.keepingNumbersWhole("+1.2 pts") == "+\(Self.joiner)1.2\(Self.space)pts")
+    }
+
+    @Test func datesAndFormsStayWhole() {
+        let revised = MetricCardView.keepingNumbersWhole("Revised in Form 10-K/A filed Mar 3, 2026")
+        #expect(revised == "Revised in Form\(Self.space)10-\(Self.joiner)K/A filed Mar\(Self.space)3,\(Self.space)2026")
+        let period = MetricCardView.keepingNumbersWhole("Sep 29, 2024 \u{2013} Sep 27, 2025")
+        #expect(period == "Sep\(Self.space)29,\(Self.space)2024 \u{2013} Sep\(Self.space)27,\(Self.space)2025")
+    }
+
+    @Test func otherSpacesStayBreakable() {
+        #expect(MetricCardView.keepingNumbersWhole("fiscal year 2025") == "fiscal year 2025")
+        #expect(MetricCardView.keepingNumbersWhole("Computed \u{00B7} 2024: 1.12") == "Computed \u{00B7} 2024: 1.12")
+        #expect(MetricCardView.keepingNumbersWhole("") == "")
+    }
+
+    @Test(arguments: [
+        "+$351M (+9.1%) vs 2024", "Revised in Form 10-K/A filed Mar 3, 2026", "On Sep 27, 2025", "\u{2212}0.09",
+        "Computed from operating income $589,400,000 and revenue $4,210,000,000",
+        "Annual report 2025 \u{00B7} filed Feb 24, 2026",
+    ])
+    func onlyInvisibleMarksAreAdded(_ text: String) {
+        #expect(Self.visible(MetricCardView.keepingNumbersWhole(text)) == text)
+    }
+}

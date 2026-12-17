@@ -198,15 +198,16 @@ nonisolated enum PreviewSamples {
         computed(.currentRatio, nil, nil, missing: .divisorZero(.currentLiabilities)),
     ]
 
+    static let quillonOpeningLines = "Quillon Health develops home test kits for people with chronic conditions. "
+        + "Its kits are available in pharmacies and online in the United States."
+
     static let quillon = CompanySnapshot(
         schemaVersion: CompanySnapshot.currentSchemaVersion, cik: quillonCIK, name: "Quillon Health",
         tickers: ["QLHC"], exchange: "Nasdaq", industry: "Medical devices", fiscalYear: fiscalYear,
         filing: AnnualFiling(form: "10-K", accession: "0009900102-26-000002", filingDate: date("2026-03-12"),
                              reportDate: date("2025-12-31"), primaryDocument: "qlhc-20251231.htm", isXBRL: true),
         metrics: quillonMetrics, businessText: nil,
-        texts: CompanyTexts(overview: .openingLines("Quillon Health develops home test kits for people with chronic "
-                                                    + "conditions. Its kits are available in pharmacies and online in the United States."),
-                            business: .notStated),
+        texts: CompanyTexts(overview: .openingLines(quillonOpeningLines), business: .notStated),
         savedAt: savedAt)
 
     // MARK: - Displays, built with the real presenters

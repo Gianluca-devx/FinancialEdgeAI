@@ -23,6 +23,8 @@ struct SnapshotContentView: View {
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var bannerMessage: String?
+    /// Where the company name ends in the scrolled content: the bar shows the name once it scrolls past this.
+    @State private var nameBottom: CGFloat = 0
 
     /// - Parameter bannerMessage: a message already showing (for previews and the render test).
     init(display: SnapshotDisplay, stageText: String? = nil, bannerMessage: String? = nil,
@@ -58,7 +60,9 @@ struct SnapshotContentView: View {
             .padding(.horizontal, 16)
             .padding(.top, 4)
             .padding(.bottom, 24)
+            .coordinateSpace(.named(ScrollTitle.contentSpace))
         }
+        .modifier(ScrollTitle(title: display.header.name, revealAfter: nameBottom))
         .background(Color(Theme.groupedBackground))
         .refreshable { @MainActor in
             await runRefresh()
@@ -94,13 +98,18 @@ struct SnapshotContentView: View {
             Text(display.header.name)
                 .font(.title.bold())
                 .accessibilityAddTraits(.isHeader)
+                .onGeometryChange(for: CGFloat.self) { proxy in
+                    proxy.frame(in: .named(ScrollTitle.contentSpace)).maxY
+                } action: { bottom in
+                    nameBottom = bottom
+                }
             if let detail = display.header.detailLine {
                 Text(detail)
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
                     .padding(.top, 4)
             }
-            Text(display.header.reportLine)
+            WholeNumbersText(display.header.reportLine)
                 .font(.footnote)
                 .foregroundStyle(.secondary)
                 .padding(.top, 8)
@@ -196,7 +205,7 @@ struct SnapshotContentView: View {
     private var footer: some View {
         VStack(alignment: .leading, spacing: 4) {
             ForEach(display.footerLines, id: \.self) { line in
-                Text(line)
+                WholeNumbersText(line)
             }
         }
         .font(.footnote)
@@ -210,6 +219,56 @@ struct SnapshotContentView: View {
 // MARK: - Parts
 
 extension SnapshotContentView {
+
+    /// The navigation title of a screen whose own header shows the title in large type (the snapshot, the number
+    /// detail): the title is set for the back button and VoiceOver, and the bar shows it inline only once the header
+    /// has scrolled past `revealAfter` (in the content's `contentSpace` coordinates), so it is never shown twice.
+    struct ScrollTitle: ViewModifier {
+        let title: String
+        let revealAfter: CGFloat
+
+        /// The coordinate space of the scrolled content, where `revealAfter` is measured.
+        nonisolated static let contentSpace = "SnapshotContentView.ScrollTitle.content"
+
+        @State private var isRevealed = false
+
+        func body(content: Content) -> some View {
+            let threshold = revealAfter
+            content
+                .onScrollGeometryChange(for: Bool.self) { geometry in
+                    geometry.contentOffset.y + geometry.contentInsets.top > threshold
+                } action: { _, revealed in
+                    isRevealed = revealed
+                }
+                .navigationTitle(title)
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .principal) {
+                        Text(title)
+                            .font(.headline)
+                            .lineLimit(1)
+                            .opacity(isRevealed ? 1 : 0)
+                            .animation(.easeInOut(duration: 0.2), value: isRevealed)
+                            .accessibilityHidden(!isRevealed)
+                    }
+                }
+        }
+    }
+
+    /// A line whose dates and numbers never break across lines ("filed Feb 24, 2026"); VoiceOver reads the line as
+    /// given.
+    struct WholeNumbersText: View {
+        let text: String
+
+        init(_ text: String) {
+            self.text = text
+        }
+
+        var body: some View {
+            Text(MetricCardView.keepingNumbersWhole(text))
+                .accessibilityLabel(text)
+        }
+    }
 
     /// An uppercase section title, as on the canvas ("KEY NUMBERS · 2025").
     struct SectionHeader: View {

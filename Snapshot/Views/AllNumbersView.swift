@@ -49,6 +49,8 @@ struct MoreNumberRowView: View {
     var showsChange: Bool = false
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    /// The label keeps at least this width beside the value; a long change pill wraps between words instead.
+    @ScaledMetric(relativeTo: .body) private var labelMinimumWidth: CGFloat = 104
 
     var body: some View {
         HStack(spacing: 12) {
@@ -60,9 +62,10 @@ struct MoreNumberRowView: View {
                 Spacer(minLength: 0)
             } else {
                 labels
+                    .frame(minWidth: labelMinimumWidth, alignment: .leading)
                 Spacer(minLength: 12)
                 values(alignment: .trailing, wraps: false)
-                    .fixedSize(horizontal: true, vertical: false)
+                    .layoutPriority(1)
             }
             Image(systemName: "chevron.right")
                 .font(.footnote.weight(.semibold))

@@ -50,7 +50,7 @@ struct MetricCardView: View {
                     ChangePillView(pill: pill)
                 }
                 if let extra = card.extraLine {
-                    Text(Self.attachingSigns(extra))
+                    Text(Self.keepingNumbersWhole(extra))
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .monospacedDigit()
@@ -65,22 +65,60 @@ struct MetricCardView: View {
         .contentShape(.rect(cornerRadius: 14, style: .continuous))
     }
 
-    /// Glues a sign to the number after it ("−$0.12", "+9.1%") with a word joiner (U+2060), and the points unit to
-    /// its number ("+1.2 pts") with a no-break space, so a line never breaks inside a value. Neither has a visible
-    /// effect, and VoiceOver reads the accessibility labels instead.
-    nonisolated static func attachingSigns(_ text: String) -> String {
-        var result = ""
-        result.reserveCapacity(text.count + 4)
+    /// The text with every value kept whole, so a line never breaks inside one: a sign stays on its number ("−$0.12",
+    /// "+9.1%") and a form number on its hyphen ("10-K") by a word joiner (U+2060); a points unit stays on its number
+    /// ("+1.2 pts"), a form number on "Form", and a date in one piece ("Mar 3, 2026") by no-break spaces. None of
+    /// these marks is visible, and VoiceOver reads the accessibility labels instead.
+    nonisolated static func keepingNumbersWhole(_ text: String) -> String {
+        var signed = ""
+        signed.reserveCapacity(text.count + 4)
         var previous: Character?
+        var beforePrevious: Character?
         for character in text {
-            if let previous, "+\u{2212}-".contains(previous), character == "$" || character.isNumber {
-                result.append("\u{2060}")
+            if let previous {
+                let signBeforeNumber = "+\u{2212}-".contains(previous) && (character == "$" || character.isNumber)
+                let formHyphen = previous == "-" && character.isLetter && beforePrevious?.isNumber == true
+                if signBeforeNumber || formHyphen {
+                    signed.append(wordJoiner)
+                }
             }
-            result.append(character)
+            signed.append(character)
+            beforePrevious = previous
             previous = character
         }
-        let points = " " + Copy.Change.pointsSuffix
-        return result.replacingOccurrences(of: points, with: "\u{00A0}" + Copy.Change.pointsSuffix)
+        let words = signed.split(separator: " ", omittingEmptySubsequences: false)
+        var result = ""
+        result.reserveCapacity(signed.count)
+        for (index, word) in words.enumerated() {
+            if index > 0 {
+                result.append(keepsTogether(words[index - 1], word) ? noBreakSpace : " ")
+            }
+            result += word
+        }
+        return result
+    }
+
+    private nonisolated static let wordJoiner: Character = "\u{2060}"
+    private nonisolated static let noBreakSpace: Character = "\u{00A0}"
+
+    /// The months as SECDate prints them ("Jan" … "Dec").
+    private nonisolated static let monthSymbols: Set<String> = {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        return Set(formatter.shortMonthSymbols)
+    }()
+
+    /// True when the space between two words would break a value: "Mar 3", "3, 2026", "Form 10-K", "1.2 pts".
+    private nonisolated static func keepsTogether(_ left: Substring, _ right: Substring) -> Bool {
+        guard let rightFirst = right.first, let leftLast = left.last else { return false }
+        if rightFirst.isNumber, monthSymbols.contains(String(left)) || left == "Form" {
+            return true
+        }
+        if leftLast == ",", left.dropLast().allSatisfy(\.isNumber), !left.dropLast().isEmpty,
+           right.prefix(4).count == 4, right.prefix(4).allSatisfy(\.isNumber) {
+            return true
+        }
+        return leftLast.isNumber && right.hasPrefix(Copy.Change.pointsSuffix)
     }
 
     /// The value's text styles, largest first (the canvas's 22-point semibold, then smaller ones).
@@ -108,7 +146,7 @@ extension MetricCardView {
         var wraps: Bool
 
         init(_ text: String, styles: [Font], alignment: HorizontalAlignment = .leading, wraps: Bool = true) {
-            self.text = MetricCardView.attachingSigns(text)
+            self.text = MetricCardView.keepingNumbersWhole(text)
             self.spokenText = text
             self.styles = styles.isEmpty ? [.body] : styles
             self.alignment = alignment
@@ -205,7 +243,7 @@ struct ChangePillView: View {
 
     /// "+9.1% · Better", with the word kept on the line of its " · " so a wrapped pill never ends on a dot.
     private var displayText: String {
-        let text = MetricCardView.attachingSigns(pill.text)
+        let text = MetricCardView.keepingNumbersWhole(pill.text)
         guard let word = pill.word else { return text }
         return text + Copy.separator.replacingOccurrences(of: "\u{00B7} ", with: "\u{00B7}\u{00A0}") + word
     }

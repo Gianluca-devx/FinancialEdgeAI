@@ -22,6 +22,19 @@ struct ViewsBRenderTests {
 
     nonisolated enum Variant: String, CaseIterable, Sendable {
         case light, dark, ax5
+        /// The largest size before the accessibility sizes, where layouts still use two columns.
+        case xxxl
+
+        /// The variants every view is rendered in.
+        static let standard: [Variant] = [.light, .dark, .ax5]
+
+        var dynamicTypeSize: DynamicTypeSize {
+            switch self {
+            case .ax5: .accessibility5
+            case .xxxl: .xxxLarge
+            case .light, .dark: .large
+            }
+        }
     }
 
     static let directory: URL? = {
@@ -31,7 +44,7 @@ struct ViewsBRenderTests {
 
     static let screen = CGSize(width: 402, height: 874)
     /// Heights for a whole long screen; accessibility5 needs far more room.
-    static let tallHeights: [Variant: CGFloat] = [.light: 2_400, .dark: 2_400, .ax5: 9_600]
+    static let tallHeights: [Variant: CGFloat] = [.light: 2_400, .dark: 2_400, .ax5: 9_600, .xxxl: 3_600]
     static let pageHeight: CGFloat = 1_200
 
     // MARK: - Snapshot
@@ -59,6 +72,21 @@ struct ViewsBRenderTests {
         }
     }
 
+    @Test func snapshotScrolled() async throws {
+        try await render("SnapshotContentViewScrolled", variants: [.light, .dark]) {
+            NavigationStack {
+                SnapshotContentView(display: PreviewSamples.display())
+                    .defaultScrollAnchor(.bottom)
+            }
+        }
+    }
+
+    @Test func snapshotLargestStandardSize() async throws {
+        try await renderTall("SnapshotContentViewQuillon", variants: [.xxxl]) {
+            NavigationStack { SnapshotContentView(display: PreviewSamples.quillonDisplay) }
+        }
+    }
+
     @Test func snapshotBanner() async throws {
         try await render("SnapshotContentViewBanner", variants: [.light, .dark]) {
             NavigationStack {
@@ -71,7 +99,7 @@ struct ViewsBRenderTests {
     // MARK: - Cards
 
     @Test func sectionCards() async throws {
-        try await renderTall("SectionCardView") {
+        try await renderTall("SectionCardView", heights: [.light: 3_600, .dark: 3_600, .ax5: 13_200]) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 24) {
                     ForEach(PreviewSamples.TextState.allCases, id: \.self) { state in
@@ -111,7 +139,7 @@ struct ViewsBRenderTests {
     // MARK: - Number detail
 
     @Test func detailRevenue() async throws {
-        try await render("MetricDetailContentView") { detail(.revenue) }
+        try await render("MetricDetailContentView", variants: Variant.allCases) { detail(.revenue) }
         try await renderTall("MetricDetailContentViewTall", variants: [.ax5]) { detail(.revenue) }
     }
 
@@ -149,7 +177,7 @@ struct ViewsBRenderTests {
         try await renderTall("AllNumbersContentViewTall") {
             NavigationStack { AllNumbersContentView(groups: PreviewSamples.allNumbers) }
         }
-        try await render("AllNumbersContentViewQuillon", variants: [.light]) {
+        try await render("AllNumbersContentViewQuillon", variants: [.light, .xxxl]) {
             NavigationStack { AllNumbersContentView(groups: PreviewSamples.quillonAllNumbers) }
         }
     }
@@ -157,7 +185,7 @@ struct ViewsBRenderTests {
     // MARK: - Rendering
 
     /// Renders the view at the iPhone 17 screen size, one PNG per variant: <name>-<variant>.png.
-    private func render<Content: View>(_ name: String, variants: [Variant] = Variant.allCases,
+    private func render<Content: View>(_ name: String, variants: [Variant] = Variant.standard,
                                        @ViewBuilder _ content: () -> Content) async throws {
         guard let directory = Self.directory else { return }
         for variant in variants {
@@ -168,12 +196,13 @@ struct ViewsBRenderTests {
 
     /// Renders the whole of a long screen as pages of 402 x 1,200 points: <name>-<variant>-p<n>.png. The view is laid
     /// out at the full height and shifted up one page at a time, since one very tall window renders black.
-    private func renderTall<Content: View>(_ name: String, variants: [Variant] = Variant.allCases,
+    private func renderTall<Content: View>(_ name: String, variants: [Variant] = Variant.standard,
+                                           heights: [Variant: CGFloat] = [:],
                                            @ViewBuilder _ content: () -> Content) async throws {
         guard let directory = Self.directory else { return }
         let width = Self.screen.width
         for variant in variants {
-            let height = Self.tallHeights[variant] ?? 2_400
+            let height = heights[variant] ?? Self.tallHeights[variant] ?? 2_400
             let pages = Int((height / Self.pageHeight).rounded(.up))
             for page in 0..<pages {
                 let paged = content()
@@ -192,7 +221,7 @@ struct ViewsBRenderTests {
     private func snapshot<Content: View>(_ content: Content, variant: Variant, size: CGSize,
                                          scale: CGFloat) async throws -> UIImage {
         let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
-        let root = content.environment(\.dynamicTypeSize, variant == .ax5 ? .accessibility5 : .large)
+        let root = content.environment(\.dynamicTypeSize, variant.dynamicTypeSize)
         let controller = UIHostingController(rootView: root)
         let window = UIWindow(windowScene: scene)
         window.frame = CGRect(origin: .zero, size: size)

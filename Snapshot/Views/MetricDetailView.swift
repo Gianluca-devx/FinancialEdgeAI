@@ -15,6 +15,8 @@ struct MetricDetailContentView: View {
     let display: MetricDetailDisplay
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    /// Where the label ends in the scrolled content: the bar shows the label once it scrolls past this.
+    @State private var titleBottom: CGFloat = 0
 
     var body: some View {
         ScrollView {
@@ -28,6 +30,11 @@ struct MetricDetailContentView: View {
                     .accessibilityAddTraits(.isHeader)
                     .padding(.top, 2)
                     .fixedSize(horizontal: false, vertical: true)
+                    .onGeometryChange(for: CGFloat.self) { proxy in
+                        proxy.frame(in: .named(SnapshotContentView.ScrollTitle.contentSpace)).maxY
+                    } action: { bottom in
+                        titleBottom = bottom
+                    }
                 if display.isMissing {
                     missing
                         .padding(.top, 8)
@@ -47,7 +54,9 @@ struct MetricDetailContentView: View {
             .padding(.horizontal, 16)
             .padding(.top, 4)
             .padding(.bottom, 24)
+            .coordinateSpace(.named(SnapshotContentView.ScrollTitle.contentSpace))
         }
+        .modifier(SnapshotContentView.ScrollTitle(title: display.title, revealAfter: titleBottom))
         .background(Color(Theme.groupedBackground))
     }
 
@@ -216,6 +225,12 @@ struct MetricChartView: View {
 
     private var years: [String] { chart.slots.map(\.yearLabel) }
 
+    /// The canvas's bars: 60% of a year's slot with 4 or 5 years, and no wider than 44 points with fewer, so one or
+    /// two bars do not fill the card.
+    private var barWidth: MarkDimension {
+        chart.slots.count >= 4 ? .ratio(0.6) : .fixed(44)
+    }
+
     private func barColor(_ slot: ChartSlotDisplay) -> Color {
         Color(slot.isCurrent ? Theme.currentBar : Theme.priorBar)
     }
@@ -227,11 +242,11 @@ struct MetricChartView: View {
             ForEach(chart.slots) { slot in
                 let value = slot.value ?? 0
                 BarMark(x: .value(Copy.ChartAxis.fiscalYear, slot.yearLabel), y: .value(metricLabel, value),
-                        width: .ratio(0.6))
+                        width: barWidth)
                     .foregroundStyle(barColor(slot))
                     .cornerRadius(5)
                     .annotation(position: value < 0 ? .bottom : .top, spacing: 4) {
-                        Text(MetricCardView.attachingSigns(slot.valueText))
+                        Text(MetricCardView.keepingNumbersWhole(slot.valueText))
                             .font(slot.isCurrent ? .caption.weight(.semibold) : .caption)
                             .foregroundStyle(slot.isCurrent ? Color.primary : Color(Theme.neutralText))
                             .monospacedDigit()
@@ -281,12 +296,13 @@ struct MetricChartView: View {
                     .foregroundStyle(barColor(slot))
                     .cornerRadius(4)
                     .annotation(position: .top, alignment: .leading, spacing: 4) {
-                        Text(MetricCardView.attachingSigns(slot.yearLabel + Copy.separator + slot.valueText))
+                        Text(MetricCardView.keepingNumbersWhole(slot.yearLabel + Copy.separator + slot.valueText))
                             .font(slot.isCurrent ? .caption.weight(.semibold) : .caption)
                             .foregroundStyle(slot.isCurrent ? Color.primary : Color(Theme.neutralText))
                             .monospacedDigit()
                             .fixedSize()
                             .padding(.trailing, 4)
+                            .padding(.vertical, 2)
                             .background(Color(Theme.cardBackground))
                     }
                     .accessibilityLabel(slot.accessibilityLabel)

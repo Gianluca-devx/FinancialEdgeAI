@@ -298,7 +298,7 @@ actor CoordinatorFakeStore: CompanyStoring {
         saveGates[number] = gate
     }
 
-    /// Holds the next reads of every company (`all()`) at the gate.
+    /// Holds the reads of every company (`all()`) at the gate.
     func hold(all gate: CoordinatorGate?) {
         allGate = gate
     }
@@ -307,9 +307,11 @@ actor CoordinatorFakeStore: CompanyStoring {
 
     // MARK: CompanyStoring
 
+    /// The files as they are when called; a held read returns them only once its gate opens (a slow, stale read).
     func all() async -> [CompanySnapshot] {
+        let read = files.values.map(Self.decode)
         if let allGate { await allGate.pass() }
-        return files.values.map(Self.decode).sorted { $0.savedAt != $1.savedAt ? $0.savedAt > $1.savedAt : $0.cik < $1.cik }
+        return read.sorted { $0.savedAt != $1.savedAt ? $0.savedAt > $1.savedAt : $0.cik < $1.cik }
     }
 
     func load(cik: Int) -> CompanySnapshot? {

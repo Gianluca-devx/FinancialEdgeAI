@@ -1,0 +1,89 @@
+{
+  "cik": 9900101,
+  "entityName": "Northvale Instruments, Inc.",
+  "facts": {
+    "dei": {
+      "EntityCommonStockSharesOutstanding": {
+        "label": "Entity Common Stock, Shares Outstanding",
+        "description": "Number of shares of common stock outstanding.",
+        "units": {"shares": [
+          {"end": "2026-01-31", "val": 170000000, "accn": "0009900101-26-000004", "fy": 2025, "fp": "FY", "form": "10-K", "filed": "2026-02-24"}
+        ]}
+      }
+    },
+    "us-gaap": {
+      "Revenues": {
+        "label": "Revenues",
+        "description": "Amount of revenue recognized.",
+        "units": {"USD": [
+          {"start": "2023-01-01", "end": "2023-12-31", "val": 3510000000, "accn": "0009900101-25-000004", "fy": 2024, "fp": "FY", "form": "10-K", "filed": "2025-02-25"},
+          {"start": "2024-01-01", "end": "2024-12-31", "val": 3860000000, "accn": "0009900101-25-000004", "fy": 2024, "fp": "FY", "form": "10-K", "filed": "2025-02-25", "frame": "CY2024"},
+          {"start": "2025-07-01", "end": "2025-09-30", "val": 1080000000, "accn": "0009900101-25-000031", "fy": 2025, "fp": "Q3", "form": "10-Q", "filed": "2025-11-05", "frame": "CY2025Q3"},
+          {"start": "2024-01-01", "end": "2024-12-31", "val": 3860000000, "accn": "0009900101-26-000004", "fy": 2025, "fp": "FY", "form": "10-K", "filed": "2026-02-24"},
+          {"start": "2025-01-01", "end": "2025-12-31", "val": 4210000000, "accn": "0009900101-26-000004", "fy": 2025, "fp": "FY", "form": "10-K", "filed": "2026-02-24", "frame": "CY2025"}
+        ]}
+      },
+      "EarningsPerShareDiluted": {
+        "label": "Earnings Per Share, Diluted",
+        "description": "Net income per diluted share.",
+        "units": {"USD/shares": [
+          {"start": "2024-01-01", "end": "2024-12-31", "val": 2.0, "accn": "0009900101-26-000004", "fy": 2025, "fp": "FY", "form": "10-K", "filed": "2026-02-24"},
+          {"start": "2025-01-01", "end": "2025-12-31", "val": 2.47, "accn": "0009900101-26-000004", "fy": 2025, "fp": "FY", "form": "10-K", "filed": "2026-02-24"},
+          {"start": "2025-01-01", "end": "2025-12-31", "val": -0.08, "accn": "0009900101-26-000004", "fy": 2025, "fp": "FY", "form": "10-K", "filed": "2026-02-24"}
+        ]}
+      },
+      "InterestExpense": {
+        "label": "Interest Expense",
+        "description": "Interest expense.",
+        "units": {"USD": [
+          {"start": "2025-01-01", "end": "2025-12-31", "val": -12500000.5, "accn": "0009900101-26-000004", "fy": 2025, "fp": "FY", "form": "10-K", "filed": "2026-02-24"}
+        ]}
+      },
+      "AssetsCurrent": {
+        "label": "Assets, Current",
+        "description": "Current assets.",
+        "units": {"USD": [
+          {"end": "2025-12-31", "val": 1520000000, "accn": "0009900101-26-000004", "fy": 2025, "fp": "FY", "form": "10-K", "filed": "2026-02-24"}
+        ]}
+      },
+      "OperatingIncomeLoss": {
+        "label": "Operating Income (Loss)",
+        "description": "Operating income.",
+        "units": {"USD": [
+          {"start": "2025-01-01", "end": "2025-12-31", "val": 512000000, "accn": "0009900101-26-000004", "fy": 2025, "fp": "FY", "form": "10-K", "filed": "2026-02-24"},
+          {"start": "2025-01-01", "end": "2025-12-31", "val": "512000000", "accn": "0009900101-26-000004", "fy": 2025, "fp": "FY", "form": "10-K", "filed": "2026-02-24"},
+          {"start": "2025-01-01", "val": 512000000, "accn": "0009900101-26-000004", "fy": 2025, "fp": "FY", "form": "10-K", "filed": "2026-02-24"},
+          {"start": "2025-01-01", "end": "2025-13-40", "val": 512000000, "accn": "0009900101-26-000004", "fy": 2025, "fp": "FY", "form": "10-K", "filed": "2026-02-24"},
+          {"start": "20250101", "end": "2025-12-31", "val": 512000000, "accn": "0009900101-26-000004", "fy": 2025, "fp": "FY", "form": "10-K", "filed": "2026-02-24"},
+          {"start": "2025-01-01", "end": "2025-12-31", "val": 512000000, "fy": 2025, "fp": "FY", "form": "10-K", "filed": "2026-02-24"},
+          {"start": "2025-01-01", "end": "2025-12-31", "val": null, "accn": "0009900101-26-000004", "fy": 2025, "fp": "FY", "form": "10-K", "filed": "2026-02-24"},
+          42,
+          {"start": "2024-01-01", "end": "2024-12-31", "val": 470000000, "accn": "0009900101-25-000004", "form": "10-K", "filed": "2025-02-25"},
+          {"start": "2023-01-01", "end": "2023-12-31", "val": 431000000, "accn": "0009900101-25-000004", "fy": "2024", "fp": 4, "form": "10-K", "filed": "2025-02-25"}
+        ]}
+      },
+      "CashAndCashEquivalentsAtCarryingValue": {
+        "label": "Cash and Cash Equivalents, at Carrying Value",
+        "description": "Cash.",
+        "units": {
+          "USD": "not a list",
+          "CAD": [
+            {"end": "2025-12-31", "val": 640000000, "accn": "0009900101-26-000004", "fy": 2025, "fp": "FY", "form": "10-K", "filed": "2026-02-24"}
+          ]
+        }
+      },
+      "Liabilities": "not a concept",
+      "StockholdersEquity": {"label": "Stockholders' Equity", "description": "No units here."},
+      "LongTermDebt": {"label": "Long-term Debt", "description": "Every entry malformed.", "units": {"USD": [{"val": 1}]}}
+    },
+    "ifrs-full": {
+      "Revenue": {
+        "label": "Revenue",
+        "description": "Revenue under IFRS.",
+        "units": {"EUR": [
+          {"start": "2025-01-01", "end": "2025-12-31", "val": 99000000, "accn": "0009900101-26-000004", "fy": 2025, "fp": "FY", "form": "20-F", "filed": "2026-02-24"}
+        ]}
+      }
+    }
+  }
+}

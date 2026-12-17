@@ -156,6 +156,18 @@ struct ViewsBRenderTests {
         try await render("MetricDetailContentViewFreeCashFlow", variants: [.light]) { detail(.freeCashFlow) }
     }
 
+    /// The detail pushed on the snapshot, as the wiring step will do: the back button carries the company name.
+    @Test func detailPushed() async throws {
+        try await render("MetricDetailContentViewPushed", variants: [.light, .dark]) {
+            NavigationStack(path: .constant([MetricKey.revenue])) {
+                SnapshotContentView(display: PreviewSamples.display())
+                    .navigationDestination(for: MetricKey.self) { key in
+                        MetricDetailContentView(display: PreviewSamples.detail(key))
+                    }
+            }
+        }
+    }
+
     @Test func detailMissing() async throws {
         try await render("MetricDetailContentViewMissing") {
             NavigationStack {

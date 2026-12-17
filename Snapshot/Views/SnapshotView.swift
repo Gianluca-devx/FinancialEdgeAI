@@ -312,7 +312,7 @@ extension SnapshotContentView {
                     .frame(width: dotSize, height: dotSize)
                     .accessibilityHidden(true)
                 Text(text)
-                    .fixedSize()
+                    .fixedSize(horizontal: false, vertical: true)
             }
         }
     }

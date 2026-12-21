@@ -14,9 +14,11 @@ import Foundation
 /// - Each heading's section runs from the line after it to the next line matching `endPattern`; a combined "Items 1 and
 ///   2" heading runs to `combinedEndPattern`. The longest section wins and must have at least 150 words (the table of
 ///   contents gives a short one).
-/// - Only when no heading gives 150 words, the fallback for filings with a cross-reference index: the first standalone
-///   `fallbackPattern` line that a line of more than 25 words follows within 3 lines, to the next such line or to
-///   `fallbackEndPattern`, also at least 150 words.
+/// - Only when no heading gives 150 words, the fallback for filings with a cross-reference index: each standalone
+///   `fallbackPattern` line that a line of more than 25 words follows within 3 lines, in document order; its section
+///   runs to the next such line or to `fallbackEndPattern`, and the first section with at least 150 words wins
+///   (Amendment 1: a running page header "Business" right above the section's own "Business" heading gives an empty
+///   first section).
 /// - The result is the body without its heading line, one paragraph per line, cut at a sentence end to at most 1,500
 ///   words. Words are counted by `SectionLength.wordCount`.
 nonisolated enum Item1Locator {
@@ -175,14 +177,21 @@ private nonisolated struct Document {
         return (index + 1...last).contains { wordCounts[$0] > Item1Locator.fallbackParagraphWords }
     }
 
+    /// Each fallback heading in document order; the first whose section has at least 150 words wins. The sections do
+    /// not overlap (each ends at the next heading at the latest), so the scan is linear.
     func fallbackSection() -> Section? {
-        guard let heading = lines.indices.first(where: isFallbackHeading) else { return nil }
-        var end = heading + 1
-        while end < lines.count,
-              !isFallbackHeading(end), !(startsWithI(end) && patterns.fallbackEnd.matches(lines[end])) {
-            end += 1
+        var start = 0
+        while let heading = lines.indices[start...].first(where: isFallbackHeading) {
+            var end = heading + 1
+            while end < lines.count,
+                  !isFallbackHeading(end), !(startsWithI(end) && patterns.fallbackEnd.matches(lines[end])) {
+                end += 1
+            }
+            let section = Section(lines: heading + 1..<end, words: words(in: heading + 1..<end))
+            if section.words >= Item1Locator.minimumWords { return section }
+            start = end   // no fallback heading lies between this heading and its end
         }
-        return Section(lines: heading + 1..<end, words: words(in: heading + 1..<end))
+        return nil
     }
 
     // MARK: The result

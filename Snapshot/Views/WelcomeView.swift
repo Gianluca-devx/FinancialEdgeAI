@@ -16,8 +16,11 @@ struct WelcomeView: View {
     @ScaledMetric(relativeTo: .largeTitle) private var markSize = 64
     @ScaledMetric(relativeTo: .title3) private var featureIconSize = 44
 
-    /// The SF Symbols of the three feature lines, in the order of `Copy.Welcome.features`.
-    private static let featureSymbols = ["chart.bar", "arrow.down.to.line", "lock"]
+    /// The SF Symbols of the three feature lines, in the order of `Copy.Welcome.features` (one each, tested).
+    static let featureSymbols = ["chart.bar", "arrow.down.to.line", "lock"]
+    /// The stand-in for the app icon (the canvas's mark: a page with bars) and the Apple Intelligence card's symbol.
+    static let markSymbol = "chart.bar.doc.horizontal"
+    static let appleIntelligenceSymbol = "iphone"
 
     var body: some View {
         GeometryReader { geometry in
@@ -50,7 +53,7 @@ struct WelcomeView: View {
                 .fill(Color(EdgeStateView.prominentButtonTint))
                 .frame(width: markSize, height: markSize)
                 .overlay {
-                    Image(systemName: "chart.bar.doc.horizontal")
+                    Image(systemName: Self.markSymbol)
                         .font(.system(.largeTitle).weight(.medium))
                         .foregroundStyle(.white)
                 }
@@ -113,7 +116,7 @@ struct WelcomeView: View {
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
             : AnyLayout(HStackLayout(alignment: .top, spacing: 10))
         return layout {
-            Image(systemName: "iphone")
+            Image(systemName: Self.appleIntelligenceSymbol)
                 .font(.body)
                 .foregroundStyle(.secondary)
                 .accessibilityHidden(true)

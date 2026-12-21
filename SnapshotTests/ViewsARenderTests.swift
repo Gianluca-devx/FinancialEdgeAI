@@ -10,7 +10,8 @@
 //  end.
 //
 //  The suites after it always run: the prominent button fill keeps a white label readable; the edge states built from
-//  a build error (copy, footnote, symbol, button); the Search screen's display rules; Retry in the list states.
+//  a build error (copy, footnote, symbol, button); the Search screen's display rules; Retry in the list states; the SF
+//  Symbols the views draw from.
 //
 
 import SwiftUI
@@ -330,5 +331,49 @@ struct ViewsAListStateTests {
         #expect(!ListStateView(state: .failed, onRetry: nil).showsRetry)
         #expect(!ListStateView(state: .loading, onRetry: {}).showsRetry)
         #expect(!ListStateView(state: .offlineNoList, onRetry: {}).showsRetry)
+    }
+}
+
+// MARK: - The SF Symbols of these views
+
+@MainActor
+@Suite("Views A symbols")
+struct ViewsASymbolTests {
+
+    /// Every symbol name the views of part A draw from their own constants: a misspelt name draws nothing, with no
+    /// error and no warning.
+    static var names: [String] {
+        WelcomeView.featureSymbols
+            + [WelcomeView.markSymbol, WelcomeView.appleIntelligenceSymbol, EdgeStateView.fallbackSymbol]
+            + ViewsAEdgeStateTests.errors.map(EdgeStateView.symbol(for:))
+            + [ListStateView.State.loading, .offlineNoList, .failed].compactMap(ListStateView.systemImage(for:))
+    }
+
+    @Test("Every symbol exists in SF Symbols")
+    func symbolsExist() {
+        #expect(Self.names.count == 17)  // 3 features, the mark, the card, the fallback, 9 errors, 2 list states
+        for name in Self.names {
+            #expect(UIImage(systemName: name) != nil, "\(name)")
+        }
+    }
+
+    @Test("One symbol for each feature line of the Welcome screen, none repeated")
+    func welcomeSymbols() {
+        #expect(WelcomeView.featureSymbols.count == Copy.Welcome.features.count)
+        #expect(Set(WelcomeView.featureSymbols).count == WelcomeView.featureSymbols.count)
+    }
+
+    @Test("The list states: a spinner while loading, a symbol otherwise")
+    func listStateSymbols() {
+        #expect(ListStateView.systemImage(for: .loading) == nil)
+        #expect(ListStateView.systemImage(for: .offlineNoList) == EdgeStateView.symbol(for: .network(.offline)))
+        #expect(ListStateView.systemImage(for: .failed) != nil)
+    }
+
+    @Test("A state whose title matches no kind gets the fallback symbol")
+    func fallback() {
+        let state = Copy.EdgeState(title: "Another title", message: "A message.", action: nil)
+        #expect(EdgeStateView.symbol(for: state) == EdgeStateView.fallbackSymbol)
+        #expect(EdgeStateView(state: state, onAction: nil).systemImage == EdgeStateView.fallbackSymbol)
     }
 }

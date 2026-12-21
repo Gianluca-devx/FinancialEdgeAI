@@ -157,9 +157,12 @@ struct EdgeStateView: View {
         case Copy.Edge.numbersNotReadyTitle: symbol(for: .numbersNotReady)
         case Copy.Edge.blockedTitle: symbol(for: .network(.blocked))
         case Copy.Edge.networkTitle: symbol(for: .network(.badData))
-        default: "exclamationmark.circle"
+        default: fallbackSymbol
         }
     }
+
+    /// The symbol of a state whose title matches no known kind.
+    static let fallbackSymbol = "exclamationmark.circle"
 }
 
 // MARK: - Company list state (Search)
@@ -221,11 +224,20 @@ struct ListStateView: View {
         }
     }
 
-    @ViewBuilder private var icon: some View {
+    /// The symbol of a state; nil while loading, which shows a spinner.
+    static func systemImage(for state: State) -> String? {
         switch state {
-        case .loading: ProgressView().tint(Color.secondary)
-        case .offlineNoList: Image(systemName: "wifi.slash")
-        case .failed: Image(systemName: "exclamationmark.triangle")
+        case .loading: nil
+        case .offlineNoList: "wifi.slash"
+        case .failed: "exclamationmark.triangle"
+        }
+    }
+
+    @ViewBuilder private var icon: some View {
+        if let name = Self.systemImage(for: state) {
+            Image(systemName: name)
+        } else {
+            ProgressView().tint(Color.secondary)
         }
     }
 }

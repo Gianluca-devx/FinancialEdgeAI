@@ -95,8 +95,8 @@ struct SnapshotContentView: View {
 
     private var header: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(display.header.name)
-                .font(.title.bold())
+            // A long word of a company name ("Pharmaceuticals") steps down a text style instead of breaking.
+            MetricCardView.FittingText(display.header.name, styles: Self.titleStyles)
                 .accessibilityAddTraits(.isHeader)
                 .onGeometryChange(for: CGFloat.self) { proxy in
                     proxy.frame(in: .named(ScrollTitle.contentSpace)).maxY
@@ -136,25 +136,36 @@ struct SnapshotContentView: View {
         }
     }
 
-    @ViewBuilder
+    /// The key cards in rows: two columns, or one at accessibility sizes. Cards of a row share its height.
     private var cards: some View {
-        if dynamicTypeSize.isAccessibilitySize {
-            VStack(spacing: 12) {
-                ForEach(display.keyCards) { card in
-                    MetricCardView(card: card) { onSelectMetric(card.key) }
-                }
-            }
-        } else {
-            Grid(horizontalSpacing: 12, verticalSpacing: 12) {
-                ForEach(Array(stride(from: 0, to: display.keyCards.count, by: 2)), id: \.self) { start in
-                    GridRow {
-                        ForEach(display.keyCards[start..<min(start + 2, display.keyCards.count)]) { card in
-                            MetricCardView(card: card) { onSelectMetric(card.key) }
-                        }
+        let rows = Self.rows(display.keyCards, columns: Self.keyCardColumns(for: dynamicTypeSize))
+        return Grid(horizontalSpacing: 12, verticalSpacing: 12) {
+            ForEach(rows, id: \.first?.id) { row in
+                GridRow {
+                    ForEach(row) { card in
+                        MetricCardView(card: card) { onSelectMetric(card.key) }
                     }
                 }
             }
         }
+    }
+
+    /// The large title of the snapshot and the number detail (the canvas's 28-point bold), then smaller styles, so
+    /// that a word too long for a line at large text sizes is never broken inside.
+    static let titleStyles: [Font] = [
+        .title.bold(), .title2.bold(), .title3.bold(), .headline.bold(), .body.bold(), .subheadline.bold(),
+        .footnote.bold(),
+    ]
+
+    /// The key cards' columns (spec, Accessibility): two, or one at accessibility sizes.
+    nonisolated static func keyCardColumns(for size: DynamicTypeSize) -> Int {
+        size.isAccessibilitySize ? 1 : 2
+    }
+
+    /// The items in rows of `columns`, in order; the last row may be shorter.
+    nonisolated static func rows<Item>(_ items: [Item], columns: Int) -> [[Item]] {
+        let width = max(columns, 1)
+        return stride(from: 0, to: items.count, by: width).map { Array(items[$0..<min($0 + width, items.count)]) }
     }
 
     // MARK: More numbers

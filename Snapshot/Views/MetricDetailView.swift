@@ -25,11 +25,9 @@ struct MetricDetailContentView: View {
                     .font(.subheadline)
                     .foregroundStyle(Color(Theme.neutralText))
                     .fixedSize(horizontal: false, vertical: true)
-                Text(display.title)
-                    .font(.title.bold())
+                MetricCardView.FittingText(display.title, styles: SnapshotContentView.titleStyles)
                     .accessibilityAddTraits(.isHeader)
                     .padding(.top, 2)
-                    .fixedSize(horizontal: false, vertical: true)
                     .onGeometryChange(for: CGFloat.self) { proxy in
                         proxy.frame(in: .named(SnapshotContentView.ScrollTitle.contentSpace)).maxY
                     } action: { bottom in
@@ -65,9 +63,9 @@ struct MetricDetailContentView: View {
     private var value: some View {
         VStack(alignment: .leading, spacing: 8) {
             if let valueText = display.valueText {
-                MetricCardView.FittingText(valueText, styles: Self.valueStyles)
+                MetricCardView.FittingText(valueText, styles: Self.valueStyles,
+                                           accessibilityLabel: display.valueAccessibilityLabel)
                     .monospacedDigit()
-                    .accessibilityLabel(display.valueAccessibilityLabel)
             }
             if let pill = display.pill {
                 ChangePillView(pill: pill, textStyle: .subheadline)

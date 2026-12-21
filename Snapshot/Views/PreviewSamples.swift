@@ -99,8 +99,9 @@ nonisolated enum PreviewSamples {
                  history: [2023: 1.98, 2024: 2.27, 2025: 2.66], historyBroken: true),
         reported(.operatingCashFlow, 680_000_000, 680_200_000, tag: "NetCashProvidedByUsedInOperatingActivities",
                  history: [2021: 510_000_000, 2022: 560_000_000, 2024: 680_200_000, 2025: 680_000_000]),
-        reported(.capitalSpending, -210_000_000, -190_000_000, tag: "PaymentsToAcquirePropertyPlantAndEquipment",
-                 history: [2023: -170_000_000, 2024: -190_000_000, 2025: -210_000_000]),
+        // Stored as a magnitude, as MetricEngine stores capital spending and interest expense.
+        reported(.capitalSpending, 210_000_000, 190_000_000, tag: "PaymentsToAcquirePropertyPlantAndEquipment",
+                 history: [2023: 170_000_000, 2024: 190_000_000, 2025: 210_000_000]),
         reported(.interestExpense, nil, nil, tag: "InterestExpense"),
         reported(.cash, 520_000_000, 504_000_000,
                  tag: "CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents", instant: true,
@@ -197,6 +198,15 @@ nonisolated enum PreviewSamples {
         computed(.debtToEquity, nil, nil, missing: .negativeEquity),
         computed(.currentRatio, nil, nil, missing: .divisorZero(.currentLiabilities)),
     ]
+
+    /// Northvale with a long made-up name, for the header at large text sizes.
+    static let longNameDisplay = SnapshotPresenter.display(
+        for: CompanySnapshot(schemaVersion: CompanySnapshot.currentSchemaVersion, cik: northvaleCIK,
+                             name: "Northvale Instrumentation Laboratories", tickers: ["NVLI"], exchange: "Nasdaq",
+                             industry: "Industrial instruments", fiscalYear: fiscalYear, filing: filing,
+                             metrics: northvaleMetrics, businessText: nil, texts: TextState.written.texts,
+                             savedAt: savedAt),
+        isSaved: true, availability: .available, isRunning: false, isOnline: true)
 
     static let quillonOpeningLines = "Quillon Health develops home test kits for people with chronic conditions. "
         + "Its kits are available in pharmacies and online in the United States."

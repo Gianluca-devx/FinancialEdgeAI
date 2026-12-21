@@ -28,7 +28,9 @@ struct AllNumbersContentView: View {
                         .listRowInsets(EdgeInsets(top: 10, leading: 16, bottom: 10, trailing: 16))
                     }
                 } header: {
+                    // The canvas's secondary colour, which keeps 4.5:1 (the system header grey does not).
                     Text(group.title)
+                        .foregroundStyle(Color(Theme.neutralText))
                         .accessibilityAddTraits(.isHeader)
                 }
             }

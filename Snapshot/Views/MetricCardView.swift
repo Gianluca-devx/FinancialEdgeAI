@@ -108,9 +108,15 @@ struct MetricCardView: View {
         return Set(formatter.shortMonthSymbols)
     }()
 
-    /// True when the space between two words would break a value: "Mar 3", "3, 2026", "Form 10-K", "1.2 pts".
+    /// True when the space between two words would break a value: "Mar 3", "3, 2026", "Form 10-K", "1.2 pts"; and
+    /// the en dash of a period stays at the end of the first date's line ("Sep 29, 2024 –"), so a wrapped period
+    /// never leaves "–" alone on a line. (A no-break space after the dash would not do: a line may still break after
+    /// an en dash, and the next line would then start with a space.)
     private nonisolated static func keepsTogether(_ left: Substring, _ right: Substring) -> Bool {
         guard let rightFirst = right.first, let leftLast = left.last else { return false }
+        if right == "\u{2013}" {
+            return true
+        }
         if rightFirst.isNumber, monthSymbols.contains(String(left)) || left == "Form" {
             return true
         }
@@ -138,16 +144,19 @@ extension MetricCardView {
     struct FittingText: View {
         /// The text as shown, with each sign glued to its number.
         let text: String
-        /// The text as given, for VoiceOver.
+        /// What VoiceOver reads: the text as given, or the spoken form passed in ("4.21 billion dollars").
         let spokenText: String
         let styles: [Font]
         var alignment: HorizontalAlignment
         /// False keeps the whole text on one line (its ideal width is then the whole text, for a row's value).
         var wraps: Bool
 
-        init(_ text: String, styles: [Font], alignment: HorizontalAlignment = .leading, wraps: Bool = true) {
+        /// - Parameter accessibilityLabel: the spoken form; nil reads the text as given. Passed here, not by an outer
+        ///   `.accessibilityLabel`, so there is one label and no question of which of two wins.
+        init(_ text: String, styles: [Font], alignment: HorizontalAlignment = .leading, wraps: Bool = true,
+             accessibilityLabel: String? = nil) {
             self.text = MetricCardView.keepingNumbersWhole(text)
-            self.spokenText = text
+            self.spokenText = accessibilityLabel ?? text
             self.styles = styles.isEmpty ? [.body] : styles
             self.alignment = alignment
             self.wraps = wraps
@@ -168,9 +177,15 @@ extension MetricCardView {
             .accessibilityLabel(spokenText)
         }
 
-        private var words: [String] {
+        private var words: [String] { Self.unbreakableChunks(text) }
+
+        /// The pieces a line can break between, each once: the text split at its breakable spaces only. A no-break
+        /// space keeps "Mar 3, 2026" one piece; Swift counts it as white space, so it is excluded by name.
+        nonisolated static func unbreakableChunks(_ text: String) -> [String] {
             var seen = Set<String>()
-            return text.split(whereSeparator: \.isWhitespace).map(String.init).filter { seen.insert($0).inserted }
+            return text.split(whereSeparator: { $0.isWhitespace && $0 != "\u{00A0}" && $0 != "\u{202F}" })
+                .map(String.init)
+                .filter { seen.insert($0).inserted }
         }
 
         private var frameAlignment: Alignment { Alignment(horizontal: alignment, vertical: .top) }

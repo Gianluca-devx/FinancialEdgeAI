@@ -87,6 +87,13 @@ struct ViewsBRenderTests {
         }
     }
 
+    /// A long word in the company name steps down a text style at accessibility5 instead of breaking.
+    @Test func snapshotLongName() async throws {
+        try await render("SnapshotContentViewLongName", variants: [.light, .ax5]) {
+            NavigationStack { SnapshotContentView(display: PreviewSamples.longNameDisplay) }
+        }
+    }
+
     @Test func snapshotBanner() async throws {
         try await render("SnapshotContentViewBanner", variants: [.light, .dark]) {
             NavigationStack {
@@ -152,6 +159,8 @@ struct ViewsBRenderTests {
         try await render("MetricDetailContentViewMissingYear", variants: [.light, .ax5]) { detail(.operatingCashFlow) }
         try await render("MetricDetailContentViewNoPrior", variants: [.light]) { detail(.operatingMargin) }
         try await render("MetricDetailContentViewRevised", variants: [.light]) { detail(.shareholdersEquity) }
+        // The stacked source rows at accessibility5: a revised date and a period, each kept whole.
+        try await renderTall("MetricDetailContentViewRevisedTall", variants: [.ax5]) { detail(.shareholdersEquity) }
         try await render("MetricDetailContentViewNeutral", variants: [.dark]) { detail(.cash) }
         try await render("MetricDetailContentViewFreeCashFlow", variants: [.light]) { detail(.freeCashFlow) }
     }
@@ -285,7 +294,9 @@ struct ViewsBWholeNumbersTests {
         let revised = MetricCardView.keepingNumbersWhole("Revised in Form 10-K/A filed Mar 3, 2026")
         #expect(revised == "Revised in Form\(Self.space)10-\(Self.joiner)K/A filed Mar\(Self.space)3,\(Self.space)2026")
         let period = MetricCardView.keepingNumbersWhole("Sep 29, 2024 \u{2013} Sep 27, 2025")
-        #expect(period == "Sep\(Self.space)29,\(Self.space)2024 \u{2013} Sep\(Self.space)27,\(Self.space)2025")
+        // The en dash stays on the first date's line, so it never stands alone on a line.
+        #expect(period
+                == "Sep\(Self.space)29,\(Self.space)2024\(Self.space)\u{2013} Sep\(Self.space)27,\(Self.space)2025")
     }
 
     @Test func otherSpacesStayBreakable() {

@@ -16,6 +16,7 @@ struct RootView: View {
 
     @AppStorage private var welcomeSeen: Bool
     @State private var tab: AppTab
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var searchPath: [Route] = []
     @State private var savedPath: [Route] = []
 
@@ -44,6 +45,9 @@ struct RootView: View {
                             destination(route, open: { searchPath.append($0) })
                         }
                 }
+                // A tab's content is hosted apart from the TabView: a text size set above RootView (a cap, or the
+                // previews' AX5) reaches it only when passed on.
+                .environment(\.dynamicTypeSize, dynamicTypeSize)
             }
             Tab(AppTab.saved.title, systemImage: AppTab.saved.systemImage, value: AppTab.saved) {
                 NavigationStack(path: $savedPath) {
@@ -53,6 +57,7 @@ struct RootView: View {
                             destination(route, open: { savedPath.append($0) })
                         }
                 }
+                .environment(\.dynamicTypeSize, dynamicTypeSize)
             }
         }
         .tint(Color(Theme.accent))
@@ -75,21 +80,13 @@ struct RootView: View {
 
 #if DEBUG
 #Preview("Root · welcome") { RootView(environment: .preview(welcomeSeen: false)) }
-#Preview("Root · welcome · dark") {
-    RootView(environment: .preview(welcomeSeen: false)).preferredColorScheme(.dark)
-}
-#Preview("Root · welcome · AX5") {
-    RootView(environment: .preview(welcomeSeen: false)).environment(\.dynamicTypeSize, .accessibility5)
-}
+#Preview("Root · welcome · dark") { RootView(environment: .preview(welcomeSeen: false)).preferredColorScheme(.dark) }
+#Preview("Root · welcome · AX5") { RootView(environment: .preview(welcomeSeen: false)).dynamicTypeSize(.accessibility5) }
 #Preview("Root · Search") { RootView(environment: .preview()) }
 #Preview("Root · Search · dark") { RootView(environment: .preview()).preferredColorScheme(.dark) }
-#Preview("Root · Search · AX5") {
-    RootView(environment: .preview()).environment(\.dynamicTypeSize, .accessibility5)
-}
+#Preview("Root · Search · AX5") { RootView(environment: .preview()).dynamicTypeSize(.accessibility5) }
 #Preview("Root · Saved") { RootView(environment: .preview(), tab: .saved) }
 #Preview("Root · Saved · dark") { RootView(environment: .preview(), tab: .saved).preferredColorScheme(.dark) }
-#Preview("Root · Saved · AX5") {
-    RootView(environment: .preview(), tab: .saved).environment(\.dynamicTypeSize, .accessibility5)
-}
+#Preview("Root · Saved · AX5") { RootView(environment: .preview(), tab: .saved).dynamicTypeSize(.accessibility5) }
 #Preview("Root · Saved · empty") { RootView(environment: .preview(saved: []), tab: .saved) }
 #endif

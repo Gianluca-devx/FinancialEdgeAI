@@ -136,15 +136,25 @@ struct MoreNumberRowView: View {
     .environment(\.dynamicTypeSize, .accessibility5)
 }
 
-#Preview("Rows") {
-    VStack(spacing: 0) {
-        ForEach(MetricKey.moreNumbers, id: \.self) { key in
-            MoreNumberRowView(row: PreviewSamples.row(key))
-                .padding(.horizontal, 16)
-                .padding(.vertical, 10)
-            Divider()
+/// The More numbers rows on a card; it scrolls, so the largest text sizes fit.
+private struct MoreNumberRowPreviewList: View {
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 0) {
+                ForEach(MetricKey.moreNumbers, id: \.self) { key in
+                    MoreNumberRowView(row: PreviewSamples.row(key))
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 10)
+                    Divider()
+                }
+            }
+            .background(Color(Theme.cardBackground))
         }
+        .background(Color(Theme.groupedBackground))
     }
-    .background(Color(Theme.cardBackground))
 }
+
+#Preview("Rows") { MoreNumberRowPreviewList() }
+#Preview("Rows · dark") { MoreNumberRowPreviewList().preferredColorScheme(.dark) }
+#Preview("Rows · AX5") { MoreNumberRowPreviewList().dynamicTypeSize(.accessibility5) }
 #endif

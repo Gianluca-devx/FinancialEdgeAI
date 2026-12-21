@@ -160,12 +160,8 @@ extension LibraryContentView {
 
 #Preview("Saved") { LibraryContentView.PreviewData.screen(empty: false) }
 #Preview("Saved · dark") { LibraryContentView.PreviewData.screen(empty: false).preferredColorScheme(.dark) }
-#Preview("Saved · AX5") {
-    LibraryContentView.PreviewData.screen(empty: false).environment(\.dynamicTypeSize, .accessibility5)
-}
+#Preview("Saved · AX5") { LibraryContentView.PreviewData.screen(empty: false).dynamicTypeSize(.accessibility5) }
 #Preview("Saved · empty") { LibraryContentView.PreviewData.screen(empty: true) }
 #Preview("Saved · empty · dark") { LibraryContentView.PreviewData.screen(empty: true).preferredColorScheme(.dark) }
-#Preview("Saved · empty · AX5") {
-    LibraryContentView.PreviewData.screen(empty: true).environment(\.dynamicTypeSize, .accessibility5)
-}
+#Preview("Saved · empty · AX5") { LibraryContentView.PreviewData.screen(empty: true).dynamicTypeSize(.accessibility5) }
 #endif

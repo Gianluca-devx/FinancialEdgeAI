@@ -369,24 +369,14 @@ extension ListStateView {
 
 #Preview("Edge · offline") { EdgeStateView.PreviewData.screen("Offline") }
 #Preview("Edge · offline · dark") { EdgeStateView.PreviewData.screen("Offline").preferredColorScheme(.dark) }
-#Preview("Edge · offline · AX5") {
-    EdgeStateView.PreviewData.screen("Offline").environment(\.dynamicTypeSize, .accessibility5)
-}
+#Preview("Edge · offline · AX5") { EdgeStateView.PreviewData.screen("Offline").dynamicTypeSize(.accessibility5) }
 #Preview("Edge · numbers not ready") { EdgeStateView.PreviewData.screen("NumbersNotReady") }
-#Preview("Edge · numbers not ready · dark") {
-    EdgeStateView.PreviewData.screen("NumbersNotReady").preferredColorScheme(.dark)
-}
-#Preview("Edge · numbers not ready · AX5") {
-    EdgeStateView.PreviewData.screen("NumbersNotReady").environment(\.dynamicTypeSize, .accessibility5)
-}
+#Preview("Edge · numbers not ready · dark") { EdgeStateView.PreviewData.screen("NumbersNotReady").preferredColorScheme(.dark) }
+#Preview("Edge · numbers not ready · AX5") { EdgeStateView.PreviewData.screen("NumbersNotReady").dynamicTypeSize(.accessibility5) }
 #Preview("Edge · every state") { EdgeStateView.PreviewData.gallery }
 #Preview("Edge · every state · dark") { EdgeStateView.PreviewData.gallery.preferredColorScheme(.dark) }
-#Preview("Edge · every state · AX5") {
-    EdgeStateView.PreviewData.gallery.environment(\.dynamicTypeSize, .accessibility5)
-}
+#Preview("Edge · every state · AX5") { EdgeStateView.PreviewData.gallery.dynamicTypeSize(.accessibility5) }
 #Preview("List states") { ListStateView.PreviewData.gallery }
 #Preview("List states · dark") { ListStateView.PreviewData.gallery.preferredColorScheme(.dark) }
-#Preview("List states · AX5") {
-    ListStateView.PreviewData.gallery.environment(\.dynamicTypeSize, .accessibility5)
-}
+#Preview("List states · AX5") { ListStateView.PreviewData.gallery.dynamicTypeSize(.accessibility5) }
 #endif

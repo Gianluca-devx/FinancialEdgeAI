@@ -264,36 +264,20 @@ extension SearchContentView {
 
 #Preview("Search · empty") { SearchContentView.PreviewData.screen(.empty) }
 #Preview("Search · empty · dark") { SearchContentView.PreviewData.screen(.empty).preferredColorScheme(.dark) }
-#Preview("Search · empty · AX5") {
-    SearchContentView.PreviewData.screen(.empty).environment(\.dynamicTypeSize, .accessibility5)
-}
+#Preview("Search · empty · AX5") { SearchContentView.PreviewData.screen(.empty).dynamicTypeSize(.accessibility5) }
 #Preview("Search · results") { SearchContentView.PreviewData.screen(.results) }
 #Preview("Search · results · dark") { SearchContentView.PreviewData.screen(.results).preferredColorScheme(.dark) }
-#Preview("Search · results · AX5") {
-    SearchContentView.PreviewData.screen(.results).environment(\.dynamicTypeSize, .accessibility5)
-}
+#Preview("Search · results · AX5") { SearchContentView.PreviewData.screen(.results).dynamicTypeSize(.accessibility5) }
 #Preview("Search · no results") { SearchContentView.PreviewData.screen(.noResults) }
-#Preview("Search · no results · dark") {
-    SearchContentView.PreviewData.screen(.noResults).preferredColorScheme(.dark)
-}
-#Preview("Search · no results · AX5") {
-    SearchContentView.PreviewData.screen(.noResults).environment(\.dynamicTypeSize, .accessibility5)
-}
+#Preview("Search · no results · dark") { SearchContentView.PreviewData.screen(.noResults).preferredColorScheme(.dark) }
+#Preview("Search · no results · AX5") { SearchContentView.PreviewData.screen(.noResults).dynamicTypeSize(.accessibility5) }
 #Preview("Search · loading") { SearchContentView.PreviewData.screen(.loading) }
 #Preview("Search · loading · dark") { SearchContentView.PreviewData.screen(.loading).preferredColorScheme(.dark) }
-#Preview("Search · loading · AX5") {
-    SearchContentView.PreviewData.screen(.loading).environment(\.dynamicTypeSize, .accessibility5)
-}
+#Preview("Search · loading · AX5") { SearchContentView.PreviewData.screen(.loading).dynamicTypeSize(.accessibility5) }
 #Preview("Search · offline, no list") { SearchContentView.PreviewData.screen(.offline) }
-#Preview("Search · offline, no list · dark") {
-    SearchContentView.PreviewData.screen(.offline).preferredColorScheme(.dark)
-}
-#Preview("Search · offline, no list · AX5") {
-    SearchContentView.PreviewData.screen(.offline).environment(\.dynamicTypeSize, .accessibility5)
-}
+#Preview("Search · offline, no list · dark") { SearchContentView.PreviewData.screen(.offline).preferredColorScheme(.dark) }
+#Preview("Search · offline, no list · AX5") { SearchContentView.PreviewData.screen(.offline).dynamicTypeSize(.accessibility5) }
 #Preview("Search · failed") { SearchContentView.PreviewData.screen(.failed) }
 #Preview("Search · failed · dark") { SearchContentView.PreviewData.screen(.failed).preferredColorScheme(.dark) }
-#Preview("Search · failed · AX5") {
-    SearchContentView.PreviewData.screen(.failed).environment(\.dynamicTypeSize, .accessibility5)
-}
+#Preview("Search · failed · AX5") { SearchContentView.PreviewData.screen(.failed).dynamicTypeSize(.accessibility5) }
 #endif

@@ -150,3 +150,72 @@ struct AllNumbersScreen: View {
         }
     }
 }
+
+// MARK: - Previews
+
+#if DEBUG
+extension SnapshotScreen {
+    /// The wired screens on the preview environment (fakes, no network), inside a NavigationStack.
+    enum PreviewData {
+        /// Northvale, saved: the screen loads it from the in-memory store.
+        static func saved() -> some View {
+            let environment = AppEnvironment.preview()
+            return NavigationStack {
+                SnapshotScreen(cik: PreviewSamples.northvaleCIK, listing: nil, environment: environment,
+                               onOpen: { _ in })
+            }
+        }
+
+        /// A company that is not saved, opened offline: the canvas's offline text, OK and the saved-companies line.
+        static func offline() -> some View {
+            let environment = AppEnvironment.preview(isOnline: false)
+            let listing = AppEnvironment.previewListings[2]
+            return NavigationStack {
+                SnapshotScreen(cik: listing.cik, listing: listing, environment: environment, onOpen: { _ in })
+            }
+        }
+
+        /// The number detail and All numbers read the build the coordinator holds; it is opened first.
+        static func detail(_ key: MetricKey) -> some View {
+            let environment = AppEnvironment.preview()
+            environment.coordinator.open(cik: PreviewSamples.northvaleCIK)
+            return NavigationStack {
+                MetricDetailScreen(cik: PreviewSamples.northvaleCIK, key: key, environment: environment)
+            }
+        }
+
+        static func allNumbers() -> some View {
+            let environment = AppEnvironment.preview()
+            environment.coordinator.open(cik: PreviewSamples.northvaleCIK)
+            return NavigationStack {
+                AllNumbersScreen(cik: PreviewSamples.northvaleCIK, environment: environment, onOpen: { _ in })
+            }
+        }
+
+        static func loading(_ stage: LoadStage?) -> some View {
+            NavigationStack {
+                LoadingScreen(text: stage.flatMap(Copy.SnapshotScreen.stage))
+                    .navigationTitle(AppEnvironment.previewListings[2].name)
+                    .navigationBarTitleDisplayMode(.inline)
+            }
+        }
+    }
+}
+
+#Preview("Snapshot screen") { SnapshotScreen.PreviewData.saved() }
+#Preview("Snapshot screen · dark") { SnapshotScreen.PreviewData.saved().preferredColorScheme(.dark) }
+#Preview("Snapshot screen · AX5") { SnapshotScreen.PreviewData.saved().dynamicTypeSize(.accessibility5) }
+#Preview("Snapshot screen · offline") { SnapshotScreen.PreviewData.offline() }
+#Preview("Snapshot screen · offline · dark") { SnapshotScreen.PreviewData.offline().preferredColorScheme(.dark) }
+#Preview("Snapshot screen · offline · AX5") { SnapshotScreen.PreviewData.offline().dynamicTypeSize(.accessibility5) }
+#Preview("Loading screen") { SnapshotScreen.PreviewData.loading(.findingReport) }
+#Preview("Loading screen · dark") { SnapshotScreen.PreviewData.loading(.readingNumbers).preferredColorScheme(.dark) }
+#Preview("Loading screen · AX5") { SnapshotScreen.PreviewData.loading(.readingDescription).dynamicTypeSize(.accessibility5) }
+#Preview("Loading screen · saved copy") { SnapshotScreen.PreviewData.loading(nil) }
+#Preview("Number detail screen") { SnapshotScreen.PreviewData.detail(.revenue) }
+#Preview("Number detail screen · dark") { SnapshotScreen.PreviewData.detail(.revenue).preferredColorScheme(.dark) }
+#Preview("Number detail screen · AX5") { SnapshotScreen.PreviewData.detail(.netIncome).dynamicTypeSize(.accessibility5) }
+#Preview("All numbers screen") { SnapshotScreen.PreviewData.allNumbers() }
+#Preview("All numbers screen · dark") { SnapshotScreen.PreviewData.allNumbers().preferredColorScheme(.dark) }
+#Preview("All numbers screen · AX5") { SnapshotScreen.PreviewData.allNumbers().dynamicTypeSize(.accessibility5) }
+#endif

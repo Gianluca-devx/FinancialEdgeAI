@@ -405,6 +405,13 @@ struct OfflineBadgeView: View {
     }
 }
 
+#Preview("Loading, dark") {
+    NavigationStack {
+        SnapshotContentView(display: PreviewSamples.loadingDisplay, stageText: PreviewSamples.loadingStage)
+    }
+    .preferredColorScheme(.dark)
+}
+
 #Preview("Missing numbers, opening lines") {
     NavigationStack {
         SnapshotContentView(display: PreviewSamples.quillonDisplay)

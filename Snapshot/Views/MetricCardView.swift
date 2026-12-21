@@ -310,14 +310,24 @@ private struct MetricCardPreviewGrid: View {
         .environment(\.dynamicTypeSize, .accessibility5)
 }
 
-#Preview("Pills") {
-    VStack(alignment: .leading, spacing: 8) {
-        ForEach(MetricKey.allCases, id: \.self) { key in
-            if let pill = PreviewSamples.row(key).change {
-                ChangePillView(pill: pill)
+/// Every metric's change pill, one per line; it scrolls, so the largest text sizes fit.
+private struct ChangePillPreviewList: View {
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 8) {
+                ForEach(MetricKey.allCases, id: \.self) { key in
+                    if let pill = PreviewSamples.row(key).change {
+                        ChangePillView(pill: pill)
+                    }
+                }
             }
+            .padding()
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
-    .padding()
 }
+
+#Preview("Pills") { ChangePillPreviewList() }
+#Preview("Pills · dark") { ChangePillPreviewList().preferredColorScheme(.dark) }
+#Preview("Pills · AX5") { ChangePillPreviewList().dynamicTypeSize(.accessibility5) }
 #endif

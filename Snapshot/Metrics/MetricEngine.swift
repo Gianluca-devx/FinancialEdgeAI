@@ -105,7 +105,7 @@ nonisolated struct FactReader: Sendable {
     func result(for key: MetricKey, fiscalYear label: Int) -> MetricResult {
         let branches = Self.branches(for: key)
         // Rule 5: for the current period, the chain in order.
-        guard let current = branches.indices.lazy.compactMap({ reading(key, branch: $0, period: 0) }).first else {
+        guard let current = choose(key, order: Array(branches.indices), period: 0) else {
             return MetricResult(
                 key: key, current: nil, previous: nil, missing: otherCurrency(key) ?? .notInFiling,
                 previousMissing: nil, isComputed: false, isBasicEPS: false, includesRestrictedCash: false,
@@ -123,7 +123,7 @@ nonisolated struct FactReader: Sendable {
         var kept: [(period: Int, reading: PeriodReading)] = [(0, current)]
         var historyBroken = false
         for k in ReportingPeriods.range.dropFirst() {
-            guard let found = order.lazy.compactMap({ reading(key, branch: $0, period: k) }).first else {
+            guard let found = choose(key, order: order, period: k) else {
                 continue  // no value for this year: a gap, linked across by the next year found
             }
             // Rule 7, against the nearest kept period (period k − 1 unless that year has no value).
@@ -176,10 +176,26 @@ nonisolated struct FactReader: Sendable {
 
     // MARK: - One period
 
+    /// The value for period k from the branches in `order` (rule 5): the first that has one, except for total debt,
+    /// where a long-term alternative whose long-term part is zero moves on to the next (Amendment 1). That zero is
+    /// used only when no alternative in the order has a nonzero long-term part; a combined total counts as it is.
+    func choose(_ key: MetricKey, order: [Int], period k: Int) -> PeriodReading? {
+        guard key == .totalDebt else {
+            return order.lazy.compactMap { reading(key, branch: $0, period: k) }.first
+        }
+        var firstZero: PeriodReading?
+        for index in order {
+            guard let found = reading(key, branch: index, period: k) else { continue }
+            if MetricCatalog.TotalDebt.isCombined(branch: index) || found.linkValue != 0 { return found }
+            if firstZero == nil { firstZero = found }
+        }
+        return firstZero
+    }
+
     /// The value of one tag or branch for period k (rules 1 to 4 and 6), with the total-debt additions.
     func reading(_ key: MetricKey, branch: Int, period k: Int) -> PeriodReading? {
         guard let part = linkReading(key, branch: branch, period: k, accession: nil) else { return nil }
-        guard key == .totalDebt, Self.branches(for: key)[branch] != [MetricCatalog.TotalDebt.combined] else {
+        guard key == .totalDebt, !MetricCatalog.TotalDebt.isCombined(branch: branch) else {
             return part
         }
         return totalDebt(longTerm: part, period: k)

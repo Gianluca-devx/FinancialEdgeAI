@@ -600,6 +600,50 @@ struct MetricEngineSpecialTagsTests {
         #expect(result.source?.tags == ["InterestExpenseOperating"])
     }
 
+    @Test("Interest expense: the largest magnitude among the chain's tags wins, not the first in the chain")
+    func interestLargestWins() {
+        var facts = FactsBuilder()
+        facts.add("InterestExpense", a.year("2025-12-31", 12))
+        facts.add("InterestExpenseNonoperating", a.year("2025-12-31", 40))
+        facts.add("InterestExpenseDebt", a.year("2025-12-31", 31))
+        let result = Northvale.metric(.interestExpense, facts)
+        #expect(result.current == 40)
+        #expect(result.source?.tags == ["InterestExpenseNonoperating"])
+
+        // Magnitudes: a negative value is compared by its size.
+        var negative = FactsBuilder()
+        negative.add("InterestExpense", a.year("2025-12-31", -12))
+        negative.add("InterestAndDebtExpense", a.year("2025-12-31", -45))
+        let sized = Northvale.metric(.interestExpense, negative)
+        #expect(sized.current == 45)
+        #expect(sized.source?.tags == ["InterestAndDebtExpense"])
+    }
+
+    @Test("Interest expense: the prior year also takes the largest, not the current value's tag (no rule 5)")
+    func interestPriorLargest() {
+        var facts = FactsBuilder()
+        facts.add("InterestExpenseNonoperating", a.year("2025-12-31", 40), a.year("2024-12-31", 30))
+        facts.add("InterestExpense", a.year("2025-12-31", 10), a.year("2024-12-31", 35))
+        let result = Northvale.metric(.interestExpense, facts)
+        #expect(result.current == 40)
+        #expect(result.previous == 35)
+        #expect(result.history.map(\.value) == [35, 40])
+        #expect(!result.historyBroken)
+    }
+
+    @Test("Interest expense: rule 7 still links the years, so a largest value that does not link stops the history")
+    func interestLinkStillApplies() {
+        var facts = FactsBuilder()
+        facts.add("InterestExpenseNonoperating", a.year("2025-12-31", 40), a.year("2024-12-31", 35),
+                  b.year("2024-12-31", 35), b.year("2023-12-31", 30))
+        // The older filing's other tag is larger for 2023, but its 2024 value (20) disagrees with the 35 used.
+        facts.add("InterestExpense", b.year("2024-12-31", 20), b.year("2023-12-31", 50))
+        let result = Northvale.metric(.interestExpense, facts)
+        #expect(result.previous == 35)
+        #expect(result.history.map(\.fiscalYear) == [2024, 2025])
+        #expect(result.historyBroken)
+    }
+
     @Test("Cash prefers Cash over the total with restricted cash, and is not marked restricted")
     func cashPreferred() {
         var facts = FactsBuilder()

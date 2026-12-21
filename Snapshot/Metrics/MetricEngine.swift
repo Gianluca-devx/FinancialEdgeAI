@@ -176,11 +176,24 @@ nonisolated struct FactReader: Sendable {
 
     // MARK: - One period
 
-    /// The value for period k from the branches in `order` (rule 5): the first that has one, except for total debt,
-    /// where a long-term alternative whose long-term part is zero moves on to the next (Amendment 1). That zero is
-    /// used only when no alternative in the order has a nonzero long-term part; a combined total counts as it is.
+    /// The value for period k from the branches in `order` (rule 5): the first that has one, with the two exceptions
+    /// of Amendment 1.
+    /// - Interest expense: every tag of the chain that has a value (rules 1 to 4 and 6) is read, and the largest
+    ///   magnitude wins; rule 5 does not choose. On a tie the first in `order` is kept, so the years stay linked.
+    /// - Total debt: a long-term alternative whose long-term part is zero moves on to the next. That zero is used only
+    ///   when no alternative in the order has a nonzero long-term part; a combined total counts as it is.
     func choose(_ key: MetricKey, order: [Int], period k: Int) -> PeriodReading? {
-        guard key == .totalDebt else {
+        switch key {
+        case .interestExpense:
+            var largest: PeriodReading?
+            for index in order {
+                guard let found = reading(key, branch: index, period: k) else { continue }
+                if found.value > largest?.value ?? -.infinity { largest = found }   // strictly larger: a tie keeps the first
+            }
+            return largest
+        case .totalDebt:
+            break
+        default:
             return order.lazy.compactMap { reading(key, branch: $0, period: k) }.first
         }
         var firstZero: PeriodReading?

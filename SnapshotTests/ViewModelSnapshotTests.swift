@@ -26,9 +26,11 @@ struct ViewModelSnapshotTests {
     func stagesInOrder() async throws {
         let h = await CoordinatorHarness.make()
         let numbers = CoordinatorGate()
+        let found = CoordinatorGate()
         let business = CoordinatorGate()
         let texts = CoordinatorGate()
         h.builder.hold(numbers: numbers)
+        h.builder.hold(reportFound: found)
         h.builder.hold(business: business)
         h.builder.hold(texts: texts)
         let model = h.snapshotModel(northvale)
@@ -45,6 +47,11 @@ struct ViewModelSnapshotTests {
         #expect(model.display == nil, "no numbers yet")
 
         numbers.open()
+        await found.arrived()
+        stages.append(model.stageText)
+        #expect(model.display == nil, "the report is found, the numbers are being read")
+
+        found.open()
         await business.arrived()
         stages.append(model.stageText)
         let reading = try #require(model.display)
@@ -65,6 +72,7 @@ struct ViewModelSnapshotTests {
         stages.append(model.stageText)
 
         #expect(stages == [
+            Copy.SnapshotScreen.stage(.findingReport),
             Copy.SnapshotScreen.stage(.findingReport),
             Copy.SnapshotScreen.stage(.readingNumbers),
             Copy.SnapshotScreen.stage(.readingDescription),

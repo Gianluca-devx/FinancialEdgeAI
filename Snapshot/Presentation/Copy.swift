@@ -17,6 +17,13 @@ nonisolated enum Copy {
     static let ok = "OK"
     static let separator = " · "
 
+    // MARK: - Company
+
+    nonisolated enum Company {
+        /// The name in an edge state when nothing is known of the company yet ("This company isn't on this iPhone yet…").
+        static let unknownName = "This company"
+    }
+
     // MARK: - Welcome
 
     nonisolated enum Welcome {
@@ -314,6 +321,14 @@ nonisolated enum Copy {
                           million, billion, trillion]
     }
 
+    // MARK: - Chart axes
+
+    /// The axes of the number detail's chart, read by VoiceOver's audio graph.
+    nonisolated enum ChartAxis {
+        /// The categories of the chart: one bar per fiscal year.
+        static let fiscalYear = "Fiscal year"
+    }
+
     // MARK: - Number detail
 
     nonisolated enum Detail {
@@ -460,6 +475,7 @@ nonisolated enum Copy {
     static var allConstants: [String] {
         var strings: [String] = [
             appName, retry, ok, separator,
+            Company.unknownName,
             Welcome.title, Welcome.subtitle, Welcome.appleIntelligence, Welcome.getStarted,
             Tabs.search, Tabs.saved,
             Search.title, Search.prompt, Search.fieldLabel, Search.caption, Search.emptyHint, Search.noResults,
@@ -475,6 +491,7 @@ nonisolated enum Copy {
             Numbers.notReported, Numbers.notAvailable, Numbers.computedWord, Numbers.basicWord, Numbers.anotherCurrency,
             Detail.sourceHeading, Detail.reportLabel, Detail.periodLabel, Detail.exactValueLabel,
             Detail.restrictedCash, Detail.basicEPS, Detail.historyBreak, Detail.notAvailableSlot,
+            ChartAxis.fiscalYear,
             Saved.title, Saved.emptyTitle, Saved.emptyMessage, Saved.emptyAction, Saved.delete,
             Edge.noAnnualReportTitle, Edge.noAnnualReport, Edge.notSupportedTitle, Edge.unsupportedFiler,
             Edge.numbersNotReadyTitle, Edge.numbersNotReady, Edge.blockedTitle, Edge.blocked, Edge.networkTitle, Edge.network,

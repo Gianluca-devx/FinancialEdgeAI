@@ -114,7 +114,7 @@ struct LibraryContentView: View {
                         .frame(minHeight: 44)
                 }
                 .buttonStyle(.borderedProminent)
-                .tint(Color(EdgeStateView.prominentButtonTint))
+                .tint(Color(Theme.prominentFill))
             }
             .frame(maxWidth: .infinity)
         }

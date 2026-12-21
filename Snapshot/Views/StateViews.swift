@@ -112,7 +112,7 @@ struct EdgeStateView: View {
                 }
                 .buttonStyle(.borderedProminent)
                 .buttonBorderShape(.roundedRectangle(radius: 12))
-                .tint(Color(Self.prominentButtonTint))
+                .tint(Color(Theme.prominentFill))
                 .padding(.top, 16)
             }
             if let footnote {
@@ -127,14 +127,6 @@ struct EdgeStateView: View {
         .frame(maxWidth: .infinity)
         .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
     }
-
-    /// The fill of the prominent buttons of these views (Retry, OK, Get started, Search for a company): the light
-    /// accent in both modes, so the white label keeps at least 4.5:1 in dark mode too. On the dark accent (#4DA3FF) a
-    /// white label has only about 2.6:1. Built from `Theme.accent`, so no new colour value.
-    nonisolated static let prominentButtonTint = ThemeColor(
-        light: Theme.accent.light.hex, dark: Theme.accent.light.hex,
-        lightIncreasedContrast: Theme.accent.lightIncreasedContrast.hex,
-        darkIncreasedContrast: Theme.accent.lightIncreasedContrast.hex)
 
     /// The symbol of a build error.
     static func symbol(for error: BuildError) -> String {
@@ -244,20 +236,28 @@ struct ListStateView: View {
 
 // MARK: - Loading stage
 
-/// The stage line while a snapshot loads ("Reading the numbers…"): a small spinner and the text.
+/// The stage line while a snapshot loads ("Reading the numbers…"): a small spinner and the text. Leading in a list;
+/// centred on the loading screen.
 struct LoadingStageView: View {
     let text: String
+    let alignment: HorizontalAlignment
+
+    init(text: String, alignment: HorizontalAlignment = .leading) {
+        self.text = text
+        self.alignment = alignment
+    }
 
     var body: some View {
         Label {
             Text(text)
+                .multilineTextAlignment(alignment == .center ? .center : .leading)
         } icon: {
             ProgressView()
                 .tint(Color.secondary)
         }
         .font(.subheadline)
         .foregroundStyle(.secondary)
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(maxWidth: .infinity, alignment: Alignment(horizontal: alignment, vertical: .center))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(text)
     }

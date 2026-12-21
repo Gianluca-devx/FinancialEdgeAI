@@ -165,7 +165,7 @@ struct ViewsAContrastTests {
 
     @Test("A white label on the prominent button fill keeps 4.5:1", arguments: Appearance.allCases)
     func whiteOnProminentFill(_ appearance: Appearance) {
-        let fill = EdgeStateView.prominentButtonTint.resolved(appearance)
+        let fill = Theme.prominentFill.resolved(appearance)
         let ratio = Theme.contrastRatio(RGBColor(0xFFFFFF), fill)
         #expect(ratio >= Theme.textMinimum, "\(appearance): \(ratio)")
     }
@@ -344,17 +344,25 @@ struct ViewsASymbolTests {
     /// error and no warning.
     static var names: [String] {
         WelcomeView.featureSymbols
-            + [WelcomeView.markSymbol, WelcomeView.appleIntelligenceSymbol, EdgeStateView.fallbackSymbol]
+            + [WelcomeView.appleIntelligenceSymbol, EdgeStateView.fallbackSymbol]
             + ViewsAEdgeStateTests.errors.map(EdgeStateView.symbol(for:))
             + [ListStateView.State.loading, .offlineNoList, .failed].compactMap(ListStateView.systemImage(for:))
     }
 
     @Test("Every symbol exists in SF Symbols")
     func symbolsExist() {
-        #expect(Self.names.count == 17)  // 3 features, the mark, the card, the fallback, 9 errors, 2 list states
+        #expect(Self.names.count == 16)  // 3 features, the card, the fallback, 9 errors, 2 list states
         for name in Self.names {
             #expect(UIImage(systemName: name) != nil, "\(name)")
         }
+    }
+
+    @Test("The Welcome mark is the app icon's image set, a square image in the app's bundle")
+    func welcomeMark() throws {
+        let image = try #require(UIImage(named: WelcomeView.markImageName, in: .main, compatibleWith: nil))
+        #expect(image.size.width == image.size.height)
+        #expect(image.size.width * image.scale >= 1024)
+        #expect(WelcomeView.markCornerRatio > 0.2 && WelcomeView.markCornerRatio < 0.25)
     }
 
     @Test("One symbol for each feature line of the Welcome screen, none repeated")

@@ -85,6 +85,17 @@ nonisolated enum Theme {
     /// The badge's and the "Saved" mark's background.
     static let accentTint = ThemeColor(light: 0xE8F0FD, dark: 0x0F2A4A)
 
+    // MARK: Prominent buttons
+
+    /// The fill of the prominent buttons (Retry, OK, Get started, Search for a company) and of the Welcome mark's
+    /// backing: the light accent in both modes, so a white label keeps at least 4.5:1 in dark mode too. On the dark
+    /// accent (#4DA3FF) a white label has only about 2.6:1. Built from `accent`, so no new colour value.
+    static let prominentFill = ThemeColor(light: accent.light.hex, dark: accent.light.hex,
+                                          lightIncreasedContrast: accent.lightIncreasedContrast.hex,
+                                          darkIncreasedContrast: accent.lightIncreasedContrast.hex)
+    /// The label on `prominentFill`: white in every appearance (what `.borderedProminent` draws).
+    static let onProminentFill = ThemeColor(light: 0xFFFFFF, dark: 0xFFFFFF)
+
     // MARK: Change pills (the canvas's tones)
 
     static let betterBackground = ThemeColor(light: 0xE3F5E8, dark: 0x12301C)
@@ -174,6 +185,8 @@ nonisolated enum Theme {
         Pair(name: "accent text on a card", foreground: accent, background: cardBackground, minimum: textMinimum),
         Pair(name: "accent text on the screen", foreground: accent, background: groupedBackground, minimum: textMinimum),
         Pair(name: "accent text on its tint", foreground: accent, background: accentTint, minimum: textMinimum),
+        Pair(name: "white text on the prominent fill", foreground: onProminentFill, background: prominentFill,
+             minimum: textMinimum),
         Pair(name: "better dot on the screen", foreground: betterDot, background: groupedBackground,
              minimum: graphicMinimum),
         Pair(name: "worse dot on the screen", foreground: worseDot, background: groupedBackground,

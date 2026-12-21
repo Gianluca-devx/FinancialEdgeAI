@@ -3,7 +3,7 @@
 //  Snapshot
 //
 //  The first-launch screen (spec, UI and UX: Welcome; the canvas's Welcome board, with the spec's privacy line): the
-//  app's mark, "Snapshot", the title and subtitle, three feature lines, the Apple Intelligence card and "Get started".
+//  app's icon, "Snapshot", the title and subtitle, three feature lines, the Apple Intelligence card and "Get started".
 //  It scrolls at every size. RootView shows it once (`@AppStorage`) and calls `onGetStarted`.
 //
 
@@ -18,9 +18,12 @@ struct WelcomeView: View {
 
     /// The SF Symbols of the three feature lines, in the order of `Copy.Welcome.features` (one each, tested).
     static let featureSymbols = ["chart.bar", "arrow.down.to.line", "lock"]
-    /// The stand-in for the app icon (the canvas's mark: a page with bars) and the Apple Intelligence card's symbol.
-    static let markSymbol = "chart.bar.doc.horizontal"
+    /// The Apple Intelligence card's symbol.
     static let appleIntelligenceSymbol = "iphone"
+    /// The app's mark: an image set holding a copy of the app icon (an app icon asset cannot be loaded as an Image).
+    static let markImageName = "WelcomeMark"
+    /// The corner radius of the mark as a share of its side, close to the system's icon shape.
+    static let markCornerRatio: CGFloat = 0.225
 
     var body: some View {
         GeometryReader { geometry in
@@ -49,14 +52,13 @@ struct WelcomeView: View {
 
     private var header: some View {
         VStack(alignment: .leading, spacing: 0) {
-            RoundedRectangle(cornerRadius: markSize / 4, style: .continuous)
-                .fill(Color(EdgeStateView.prominentButtonTint))
+            Image(Self.markImageName)
+                .resizable()
+                .interpolation(.high)
+                .scaledToFill()
                 .frame(width: markSize, height: markSize)
-                .overlay {
-                    Image(systemName: Self.markSymbol)
-                        .font(.system(.largeTitle).weight(.medium))
-                        .foregroundStyle(.white)
-                }
+                .background(Color(Theme.prominentFill))
+                .clipShape(RoundedRectangle(cornerRadius: markSize * Self.markCornerRatio, style: .continuous))
                 .accessibilityHidden(true)
             Text(Copy.appName)
                 .font(.subheadline.weight(.semibold))
@@ -138,7 +140,7 @@ struct WelcomeView: View {
         }
         .buttonStyle(.borderedProminent)
         .buttonBorderShape(.roundedRectangle(radius: 14))
-        .tint(Color(EdgeStateView.prominentButtonTint))
+        .tint(Color(Theme.prominentFill))
     }
 }
 

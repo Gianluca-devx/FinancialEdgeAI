@@ -67,12 +67,13 @@ struct SnapshotContentView: View {
         .refreshable { @MainActor in
             await runRefresh()
         }
-        .overlay(alignment: .top) {
+        // At the bottom, above the tab bar: at the top it covered the company's name while it showed.
+        .overlay(alignment: .bottom) {
             if let bannerMessage {
                 Banner(text: bannerMessage)
                     .padding(.horizontal, 16)
-                    .padding(.top, 8)
-                    .transition(.move(edge: .top).combined(with: .opacity))
+                    .padding(.bottom, 8)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
             }
         }
         .task(id: bannerMessage) {

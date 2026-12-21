@@ -380,6 +380,61 @@ struct CoordinatorBuildTests {
         #expect(h.library.contains(cik: cik))
     }
 
+    @Test("A delete during the document step never starts the writer, even when the document comes back anyway")
+    func deleteDuringDocument() async throws {
+        let h = await CoordinatorHarness.make()
+        h.builder.scriptBusinessIgnoreCancellation()
+        let business = CoordinatorGate()
+        h.builder.hold(business: business)
+        h.coordinator.open(listing: northvale)
+        await business.arrived()
+
+        await h.coordinator.delete(cik: cik)
+
+        #expect(h.builder.businessCalls == 1)
+        #expect(h.builder.textsCalls == 0, "the cancellation check before the texts")
+        #expect(await h.store.saves.count == 1, "the numbers only")
+        #expect(await h.store.bytes(cik: cik) == nil)
+        #expect(!h.library.contains(cik: cik))
+        #expect(h.coordinator.build(for: cik)?.error == nil)
+    }
+
+    @Test("A delete right after a saved copy is opened reads no document and writes no text")
+    func deleteRightAfterOpen() async throws {
+        let saved = Samples.snapshot(businessText: nil, texts: .pending)
+        let h = await CoordinatorHarness.make(saved: [saved])
+        h.coordinator.open(cik: cik)
+        await h.coordinator.delete(cik: cik)
+
+        #expect(h.builder.calls.isEmpty, "the cancellation check before completing the copy")
+        #expect(await h.store.saves.isEmpty)
+        #expect(await h.store.bytes(cik: cik) == nil)
+        #expect(!h.library.contains(cik: cik))
+    }
+
+    @Test("A company deleted and saved again in the same launch gets its texts rewritten once Apple Intelligence is on")
+    func deleteForgetsTextTries() async throws {
+        let saved = Samples.snapshot(businessText: Samples.business, texts: Samples.failed)
+        let h = await CoordinatorHarness.make(saved: [saved])
+        h.builder.script(texts: [Samples.failed, nil])
+        h.coordinator.open(cik: cik)
+        await h.finish(cik)
+        #expect(h.builder.textsCalls == 1, "the failed texts are tried once in this launch")
+
+        await h.coordinator.delete(cik: cik)
+        h.writer.availability = .unavailable(.appleIntelligenceNotEnabled)
+        h.coordinator.open(listing: northvale)
+        await h.finish(cik)
+        #expect(await h.store.load(cik: cik)?.texts == Samples.withoutAppleIntelligence)
+
+        h.writer.availability = .available
+        h.coordinator.open(cik: cik)
+        await h.finish(cik)
+        #expect(h.builder.textsCalls == 3)
+        #expect(await h.store.load(cik: cik)?.texts == Samples.written,
+                "the new copy's opening lines are not held back by the deleted copy's failure")
+    }
+
     @Test("A delete with no build removes the file and the summary")
     func deleteSaved() async throws {
         let h = await CoordinatorHarness.make(saved: [Samples.snapshot(businessText: Samples.business,
@@ -713,6 +768,25 @@ struct CoordinatorBuildTests {
         #expect(await h.store.deletes == [cik])
         #expect(!h.library.contains(cik: cik))
         #expect(h.coordinator.task(for: cik) == nil)
+    }
+
+    @Test("A delete during a refresh's document step never starts the writer")
+    func deleteDuringRefreshDocument() async throws {
+        let saved = Samples.snapshot(businessText: Samples.business, texts: Samples.written)
+        let h = await CoordinatorHarness.make(saved: [saved])
+        h.builder.script(numbers: [.success(Samples.snapshot(metrics: Samples.refreshedMetrics()))])
+        h.builder.scriptBusinessIgnoreCancellation()
+        let business = CoordinatorGate()
+        h.builder.hold(business: business)
+
+        let refreshing = Task { await h.coordinator.refresh(cik: cik) }
+        await business.arrived()
+        await h.coordinator.delete(cik: cik)
+
+        #expect(await refreshing.value == .failed)
+        #expect(h.builder.textsCalls == 0, "the cancellation check before the refresh's texts")
+        #expect(await h.store.saves.isEmpty)
+        #expect(await h.store.bytes(cik: cik) == nil)
     }
 
     @Test("An offline refresh ends at once, leaves the file unchanged and returns offline")

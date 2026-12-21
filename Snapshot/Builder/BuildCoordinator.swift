@@ -138,6 +138,8 @@ final class BuildCoordinator {
             await library.load()
             return
         }
+        // A copy saved again later is a new copy: its texts get their own try in this launch.
+        textsTriedThisLaunch.remove(cik)
         library.didDelete(cik: cik)
     }
 
@@ -261,6 +263,8 @@ final class BuildCoordinator {
     ///   now available are written again, with no network;
     /// - with no business text and a nil text, the document step runs when online; offline the texts stay nil.
     private func complete(_ saved: CompanySnapshot, run: Int) async -> RefreshOutcome {
+        // A build cancelled while its file loaded (a delete) writes nothing, and does not count as a try of its texts.
+        guard !Task.isCancelled else { return .failed }
         let cik = saved.cik
         let availability = writer.availability
         if saved.businessText != nil {
@@ -303,6 +307,8 @@ final class BuildCoordinator {
     /// others are kept as they are. A file whose texts come back unchanged is not written again.
     private func writeTexts(into snapshot: CompanySnapshot, replacing sections: Set<SectionLength.Section>,
                             run: Int) async -> RefreshOutcome {
+        // A build cancelled during the document step never starts Apple's model.
+        guard !Task.isCancelled else { return .failed }
         let cik = snapshot.cik
         var snapshot = snapshot
         update(cik, run: run) {
@@ -350,6 +356,7 @@ final class BuildCoordinator {
             logger.notice("Refresh of \(cik) stopped: \(String(describing: error), privacy: .public)")
             return Self.buildError(from: error) == .network(.offline) ? .offline : .failed
         }
+        guard !Task.isCancelled else { return .failed }
         snapshot.texts = await builder.texts(from: snapshot.businessText, writer: writer)
         guard Self.isComplete(snapshot.texts) else { return .failed }
         guard !Task.isCancelled else { return .failed }

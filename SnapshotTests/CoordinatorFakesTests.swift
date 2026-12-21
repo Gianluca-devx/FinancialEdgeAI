@@ -174,6 +174,8 @@ nonisolated final class CoordinatorFakeBuilder: SnapshotBuilding {
         /// The numbers come back even when their task was cancelled at the gate (a step that finished anyway), so only
         /// the coordinator's own cancellation check stands between them and a save.
         var numbersIgnoreCancellation = false
+        /// The same for the document step: it comes back even when its task was cancelled at the gate.
+        var businessIgnoreCancellation = false
         var numbersGate: CoordinatorGate?
         var businessGate: CoordinatorGate?
         var textsGate: CoordinatorGate?
@@ -198,6 +200,7 @@ nonisolated final class CoordinatorFakeBuilder: SnapshotBuilding {
     func script(texts: [CompanyTexts?]) { state.withLock { $0.texts = texts } }
     func script(textsOnCancel: CompanyTexts) { state.withLock { $0.textsOnCancel = textsOnCancel } }
     func scriptNumbersIgnoreCancellation() { state.withLock { $0.numbersIgnoreCancellation = true } }
+    func scriptBusinessIgnoreCancellation() { state.withLock { $0.businessIgnoreCancellation = true } }
 
     func hold(numbers gate: CoordinatorGate?) { state.withLock { $0.numbersGate = gate } }
     func hold(business gate: CoordinatorGate?) { state.withLock { $0.businessGate = gate } }
@@ -224,14 +227,15 @@ nonisolated final class CoordinatorFakeBuilder: SnapshotBuilding {
     }
 
     func businessText(for snapshot: CompanySnapshot) async throws -> BusinessText? {
-        let (gate, result) = state.withLock { state -> (CoordinatorGate?, Result<BusinessText?, any Error>) in
+        let (gate, result, ignoresCancellation) = state.withLock {
+            state -> (CoordinatorGate?, Result<BusinessText?, any Error>, Bool) in
             state.calls.append(.businessText(snapshot.cik))
             let result = state.business[min(state.businessIndex, state.business.count - 1)]
             state.businessIndex += 1
-            return (state.businessGate, result)
+            return (state.businessGate, result, state.businessIgnoreCancellation)
         }
         await gate?.pass()
-        try Task.checkCancellation()
+        if !ignoresCancellation { try Task.checkCancellation() }
         return try result.get()
     }
 

@@ -247,6 +247,86 @@ struct TextItem1LocatorTests {
         #expect(Item1Locator.businessText(in: text) == nil)
     }
 
+    // MARK: The fallback, Amendment 1: each matching line in order
+
+    @Test("A running page header right above the section's own heading: the empty first section moves on")
+    func fallbackRunningHeaderAboveHeading() throws {
+        let body = S.body(200, seed: 41)
+        let text = S.lines(Self.cover, ["Business", "Business"], body)
+        let found = try #require(Item1Locator.businessText(in: text))
+        #expect(found.foundBy == .fallback)
+        #expect(found.text == body.joined(separator: "\n"))
+    }
+
+    @Test("The first fallback section with 150 words wins, not the longest and not the last")
+    func fallbackFirstWithEnoughWords() throws {
+        let short = S.body(100, seed: 42), enough = S.body(160, seed: 43), long = S.body(400, seed: 44)
+        let text = S.lines(["Business"], short, ["Business"], enough, ["Our Business"], long)
+        let found = try #require(Item1Locator.businessText(in: text))
+        #expect(found.foundBy == .fallback)
+        #expect(found.text == enough.joined(separator: "\n"))
+    }
+
+    @Test("Each fallback section is held to 150 words: 149 moves on, exactly 150 wins")
+    func fallbackMinimumPerSection() throws {
+        let short = S.body(149, seed: 49), exact = S.body(150, seed: 50)
+        let text = S.lines(["Business"], short, ["Business"], exact, ["Item 1A. Risk Factors"], S.body(400, seed: 51))
+        let found = try #require(Item1Locator.businessText(in: text))
+        #expect(found.foundBy == .fallback)
+        #expect(found.words == 150)
+        #expect(found.text == exact.joined(separator: "\n"))
+
+        // A single fallback section of exactly 150 words is enough on its own.
+        let alone = try #require(Item1Locator.businessText(in: S.lines(["Our Business"], exact)))
+        #expect(alone.words == 150)
+    }
+
+    @Test("Short fallback sections are never joined: when none has 150 words, nil")
+    func fallbackAllShort() {
+        let text = S.lines(["Business"], S.body(100, seed: 45), ["Business"], S.body(100, seed: 46),
+                           ["Item 7. Management's Discussion and Analysis"], S.body(400, seed: 47))
+        #expect(Item1Locator.businessText(in: text) == nil)
+    }
+
+    @Test("The search goes on past an end line: a short section ended by Item 1A, then a later heading with 150 words")
+    func fallbackPastEndLine() throws {
+        let short = S.body(100, seed: 52), later = S.body(180, seed: 53)
+        let text = S.lines(["Business"], short, ["Item 1A. Risk Factors"], S.body(120, seed: 54), ["Our Business"], later)
+        let found = try #require(Item1Locator.businessText(in: text))
+        #expect(found.foundBy == .fallback)
+        #expect(found.text == later.joined(separator: "\n"))
+    }
+
+    @Test("Thousands of short fallback sections are read in linear time")
+    func manyFallbackHeadingsStayFast() {
+        let paragraph = S.sentence(30, seed: 48)
+        let text = String(repeating: "Business\n\(paragraph)\n", count: 4_000)
+        var found: BusinessText?
+        let elapsed = ContinuousClock().measure { found = Item1Locator.businessText(in: text) }
+        #expect(elapsed < .seconds(2), "took \(elapsed)")
+        #expect(found == nil)
+    }
+
+    @Test("A cross-reference index filing whose every business page starts with a running \"Business\" header")
+    func crossReferenceRunningHeaders() throws {
+        let text = try #require(String(data: try RepoFiles.fixture("Text-xref2.txt"), encoding: .utf8))
+        let found = try #require(Item1Locator.businessText(in: text))
+        #expect(found.foundBy == .fallback)
+
+        // The "Business" lines: the contents, the first page's header, the section's own heading, then the headers of
+        // the next two pages. The section runs from its heading to the next page's header.
+        let lines = text.split(separator: "\n").map(String.init)
+        let business = lines.indices.filter { lines[$0] == "Business" }
+        try #require(business.count == 5)
+        #expect(business[2] == business[1] + 1)
+        #expect(found.text == lines[(business[2] + 1)..<business[3]].joined(separator: "\n"))
+        #expect(found.text.hasPrefix("General\nTamberlin Clinical Supply, Inc. buys, stores and delivers"))
+        #expect(!found.text.contains("Customers and Suppliers"))
+        #expect(found.words >= Item1Locator.minimumWords)
+        #expect(found.words == SectionLength.wordCount(found.text))
+        #expect(!found.truncated)
+    }
+
     // MARK: Repeated headings
 
     @Test("A heading repeated as a running page header: the section from the first one wins, the headers kept")

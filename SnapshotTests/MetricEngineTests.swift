@@ -600,6 +600,72 @@ struct MetricEngineSpecialTagsTests {
         #expect(result.source?.tags == ["InterestExpenseOperating"])
     }
 
+    @Test("Interest expense: the largest magnitude among the chain's tags wins, not the first in the chain")
+    func interestLargestWins() {
+        var facts = FactsBuilder()
+        facts.add("InterestExpense", a.year("2025-12-31", 12))
+        facts.add("InterestExpenseNonoperating", a.year("2025-12-31", 40))
+        facts.add("InterestExpenseDebt", a.year("2025-12-31", 31))
+        let result = Northvale.metric(.interestExpense, facts)
+        #expect(result.current == 40)
+        #expect(result.source?.tags == ["InterestExpenseNonoperating"])
+
+        // Magnitudes: a negative value is compared by its size.
+        var negative = FactsBuilder()
+        negative.add("InterestExpense", a.year("2025-12-31", -12))
+        negative.add("InterestAndDebtExpense", a.year("2025-12-31", -45))
+        let sized = Northvale.metric(.interestExpense, negative)
+        #expect(sized.current == 45)
+        #expect(sized.source?.tags == ["InterestAndDebtExpense"])
+    }
+
+    @Test("Interest expense: the prior year also takes the largest, not the current value's tag (no rule 5)")
+    func interestPriorLargest() {
+        var facts = FactsBuilder()
+        facts.add("InterestExpenseNonoperating", a.year("2025-12-31", 40), a.year("2024-12-31", 30))
+        facts.add("InterestExpense", a.year("2025-12-31", 10), a.year("2024-12-31", 35))
+        let result = Northvale.metric(.interestExpense, facts)
+        #expect(result.current == 40)
+        #expect(result.previous == 35)
+        #expect(result.history.map(\.value) == [35, 40])
+        #expect(!result.historyBroken)
+    }
+
+    @Test("Interest expense: a tie keeps the first in order (the chain for the current year, then the current tag)")
+    func interestTieKeepsFirst() {
+        // The current year: two tags of the same size in one filing, the chain's first is kept.
+        var same = FactsBuilder()
+        same.add("InterestExpenseNonoperating", a.year("2025-12-31", 40))
+        same.add("InterestExpense", a.year("2025-12-31", 40))
+        #expect(Northvale.metric(.interestExpense, same).source?.tags == ["InterestExpense"])
+
+        // The prior year: the current value's tag (from the latest filing) ties with an earlier chain tag from the
+        // older filing. The current tag is kept, so 2024 links by accession; the older filing's tag would not link,
+        // because that filing has no value for 2025.
+        var facts = FactsBuilder()
+        facts.add("InterestExpenseNonoperating", a.year("2025-12-31", 40), a.year("2024-12-31", 35))
+        facts.add("InterestExpense", a.year("2025-12-31", 12), b.year("2024-12-31", 35), b.year("2023-12-31", 30))
+        let result = Northvale.metric(.interestExpense, facts)
+        #expect(result.source?.tags == ["InterestExpenseNonoperating"])
+        #expect(result.previous == 35)
+        #expect(result.history.map(\.fiscalYear) == [2023, 2024, 2025])
+        #expect(result.history.map(\.value) == [30, 35, 40])
+        #expect(!result.historyBroken)
+    }
+
+    @Test("Interest expense: rule 7 still links the years, so a largest value that does not link stops the history")
+    func interestLinkStillApplies() {
+        var facts = FactsBuilder()
+        facts.add("InterestExpenseNonoperating", a.year("2025-12-31", 40), a.year("2024-12-31", 35),
+                  b.year("2024-12-31", 35), b.year("2023-12-31", 30))
+        // The older filing's other tag is larger for 2023, but its 2024 value (20) disagrees with the 35 used.
+        facts.add("InterestExpense", b.year("2024-12-31", 20), b.year("2023-12-31", 50))
+        let result = Northvale.metric(.interestExpense, facts)
+        #expect(result.previous == 35)
+        #expect(result.history.map(\.fiscalYear) == [2024, 2025])
+        #expect(result.historyBroken)
+    }
+
     @Test("Cash prefers Cash over the total with restricted cash, and is not marked restricted")
     func cashPreferred() {
         var facts = FactsBuilder()
@@ -612,6 +678,25 @@ struct MetricEngineSpecialTagsTests {
 
         facts.add("CashAndCashEquivalentsAtCarryingValue", a.instant("2025-12-31", 68))
         #expect(Northvale.metric(.cash, facts).current == 68)
+    }
+
+    @Test("Cash: a bank's total with federal funds sold comes after Cash and before the restricted total, unmarked")
+    func cashWithFederalFunds() {
+        let fedFunds = "CashCashEquivalentsAndFederalFundsSold"
+        var facts = FactsBuilder()
+        facts.add(MetricCatalog.restrictedCashTag, a.instant("2025-12-31", 95), a.instant("2024-12-31", 88))
+        facts.add(fedFunds, a.instant("2025-12-31", 82), a.instant("2024-12-31", 77))
+        let bank = Northvale.metric(.cash, facts)
+        #expect(bank.current == 82)
+        #expect(bank.previous == 77)
+        #expect(bank.source?.tags == [fedFunds])
+        #expect(!bank.includesRestrictedCash)
+
+        // Cash, and the carrying value before it, still come first.
+        facts.add("Cash", a.instant("2025-12-31", 64))
+        #expect(Northvale.metric(.cash, facts).source?.tags == ["Cash"])
+        facts.add("CashAndCashEquivalentsAtCarryingValue", a.instant("2025-12-31", 61))
+        #expect(Northvale.metric(.cash, facts).current == 61)
     }
 
     @Test("Cash from the restricted total alone is marked restricted")
@@ -711,6 +796,7 @@ struct MetricEngineTotalDebtTests {
             facts.add(Debt.shortTermBorrowings, a.instant("2025-12-31", 100))
             facts.add(Debt.commercialPaper, a.instant("2025-12-31", 120))
             facts.add(Debt.currentPortion, a.instant("2025-12-31", 80))
+            facts.add(Debt.withLeasesCurrent, a.instant("2025-12-31", 40))
         }
         #expect(result.current == nil)
         #expect(result.missing == .notInFiling)
@@ -752,6 +838,190 @@ struct MetricEngineTotalDebtTests {
         }
         #expect(result.history.map(\.fiscalYear) == [2023, 2024, 2025])
         #expect(result.history.map(\.value) == [680, 740, 800])
+        #expect(!result.historyBroken)
+    }
+}
+
+/// Amendment 1: the combined total with leases, the four new long-term alternatives, and a zero that moves on.
+@Suite("MetricEngine: total debt, Amendment 1")
+struct MetricEngineTotalDebtAmendmentTests {
+    private typealias Debt = MetricCatalog.TotalDebt
+
+    private static func debt(_ build: (inout FactsBuilder) -> Void) -> MetricResult {
+        var facts = FactsBuilder()
+        build(&facts)
+        return Northvale.metric(.totalDebt, facts)
+    }
+
+    /// Every branch with its own made-up value, in the order of D4 as amended.
+    static let ordered: [(tags: [String], value: Double)] = [
+        ([Debt.combined], 910), ([Debt.combinedWithLeases], 880), ([Debt.longTermDebt], 700),
+        ([Debt.noncurrent, Debt.currentPortion], 640), ([Debt.withLeasesIncludingCurrent], 620),
+        ([Debt.withLeases, Debt.withLeasesCurrent], 590), ([Debt.notesPayable], 450), ([Debt.homeLoanBankAdvances], 400),
+    ]
+
+    @Test("The branches are tried in the amended order: each one wins once the ones before it are gone",
+          arguments: 0..<8)
+    func amendedOrder(first: Int) {
+        let result = Self.debt { facts in
+            for branch in Self.ordered.dropFirst(first) {
+                // A two-tag branch: its value split between the anchor and the second tag.
+                let pair = branch.tags.count == 2
+                facts.add(branch.tags[0], a.instant("2025-12-31", pair ? branch.value - 50 : branch.value))
+                if pair { facts.add(branch.tags[1], a.instant("2025-12-31", 50)) }
+            }
+            facts.add(Debt.shortTermBorrowings, a.instant("2025-12-31", 30))
+        }
+        let branch = Self.ordered[first]
+        let combined = Debt.isCombined(branch: first)
+        #expect(result.current == branch.value + (combined ? 0 : 30))
+        #expect(result.source?.tags == branch.tags + (combined ? [] : [Debt.shortTermBorrowings]))
+    }
+
+    @Test("Each new alternative is read on its own, with short-term borrowings added to a long-term part",
+          arguments: [Debt.combinedWithLeases, Debt.withLeasesIncludingCurrent, Debt.withLeases, Debt.notesPayable,
+                      Debt.homeLoanBankAdvances])
+    func newAlternativeAlone(tag: String) {
+        let result = Self.debt { facts in
+            facts.history(tag, [2024: 520, 2025: 560], instant: true)
+            facts.add(Debt.shortTermBorrowings, a.instant("2025-12-31", 40))
+        }
+        let combined = tag == Debt.combinedWithLeases
+        #expect(result.current == (combined ? 560 : 600))
+        #expect(result.previous == 520)
+        #expect(result.source?.tags == (combined ? [tag] : [tag, Debt.shortTermBorrowings]))
+        #expect(result.source?.accession == a.accession)
+        #expect(result.history.map(\.value) == [520, combined ? 560 : 600])
+    }
+
+    @Test("LongTermDebtAndCapitalLeaseObligations plus its current part when present")
+    func withLeasesPlusCurrent() {
+        let result = Self.debt { facts in
+            facts.history(Debt.withLeases, [2024: 500, 2025: 540], instant: true)
+            facts.add(Debt.withLeasesCurrent, a.instant("2025-12-31", 60))
+        }
+        #expect(result.current == 600)
+        #expect(result.previous == 500)
+        #expect(result.source?.tags == [Debt.withLeases, Debt.withLeasesCurrent])
+    }
+
+    @Test("A hidden zero for the prior year moves on to the next alternative (the bank case)")
+    func priorZeroMovesOn() {
+        let result = Self.debt { facts in
+            facts.add(Debt.longTermDebt, a.instant("2025-12-31", 300), a.instant("2024-12-31", 0))
+            facts.add(Debt.homeLoanBankAdvances, a.instant("2024-12-31", 500))
+        }
+        #expect(result.current == 300)
+        #expect(result.previous == 500)
+        #expect(result.source?.tags == [Debt.longTermDebt])
+        #expect(result.history.map(\.value) == [500, 300])
+        #expect(!result.historyBroken)
+    }
+
+    @Test("A current zero moves on to the next alternative that is not zero")
+    func currentZeroMovesOn() {
+        let result = Self.debt { facts in
+            facts.add(Debt.longTermDebt, a.instant("2025-12-31", 0))
+            facts.add(Debt.noncurrent, a.instant("2025-12-31", 0))
+            facts.add(Debt.notesPayable, a.instant("2025-12-31", 420))
+        }
+        #expect(result.current == 420)
+        #expect(result.source?.tags == [Debt.notesPayable])
+    }
+
+    @Test("A two-tag alternative counts by its sum: a zero anchor with a current part is not a zero")
+    func twoTagSum() {
+        let result = Self.debt { facts in
+            facts.add(Debt.noncurrent, a.instant("2025-12-31", 0))
+            facts.add(Debt.currentPortion, a.instant("2025-12-31", 75))
+            facts.add(Debt.notesPayable, a.instant("2025-12-31", 420))
+        }
+        #expect(result.current == 75)
+        #expect(result.source?.tags == [Debt.noncurrent, Debt.currentPortion])
+    }
+
+    @Test("The long-term part is zero only when every alternative that has a value is zero")
+    func allZero() {
+        let zero = Self.debt { facts in
+            facts.add(Debt.longTermDebt, a.instant("2025-12-31", 0))
+            facts.add(Debt.notesPayable, a.instant("2025-12-31", 0))
+        }
+        #expect(zero.current == 0)
+        #expect(zero.missing == nil)
+        #expect(zero.source?.tags == [Debt.longTermDebt])
+
+        // Short-term borrowings are still added to a zero long-term part.
+        let shortOnly = Self.debt { facts in
+            facts.add(Debt.notesPayable, a.instant("2025-12-31", 0))
+            facts.add(Debt.shortTermBorrowings, a.instant("2025-12-31", 90))
+        }
+        #expect(shortOnly.current == 90)
+        #expect(shortOnly.source?.tags == [Debt.notesPayable, Debt.shortTermBorrowings])
+    }
+
+    @Test("A zero long-term part plus short-term borrowings still moves on: the zero is in the long-term part")
+    func zeroJudgedOnLongTermPart() {
+        let result = Self.debt { facts in
+            facts.add(Debt.longTermDebt, a.instant("2025-12-31", 0))
+            facts.add(Debt.homeLoanBankAdvances, a.instant("2025-12-31", 250))
+            facts.add(Debt.shortTermBorrowings, a.instant("2025-12-31", 90))
+        }
+        #expect(result.current == 340)
+        #expect(result.source?.tags == [Debt.homeLoanBankAdvances, Debt.shortTermBorrowings])
+    }
+
+    @Test("Rule 3 reads the new alternatives too: one only in another currency gives otherCurrency",
+          arguments: [Debt.combinedWithLeases, Debt.withLeasesIncludingCurrent, Debt.withLeases, Debt.notesPayable,
+                      Debt.homeLoanBankAdvances])
+    func newAlternativeOtherCurrency(tag: String) {
+        let result = Self.debt { facts in
+            facts.add(tag, unit: "CAD", a.instant("2025-12-31", 640))
+        }
+        #expect(result.current == nil)
+        #expect(result.missing == .otherCurrency("CAD"))
+    }
+
+    @Test("A combined total counts as it is, a zero included (step 1 has no zero rule)")
+    func combinedZeroCounts() {
+        let result = Self.debt { facts in
+            facts.add(Debt.combined, a.instant("2025-12-31", 0))
+            facts.add(Debt.longTermDebt, a.instant("2025-12-31", 700))
+        }
+        #expect(result.current == 0)
+        #expect(result.source?.tags == [Debt.combined])
+    }
+
+    @Test("For the prior year the current value's alternative comes first, and a zero there moves on in D4 order")
+    func priorYearOrder() {
+        // The current value's alternative has a value for 2024: it wins over an earlier alternative.
+        let kept = Self.debt { facts in
+            facts.add(Debt.notesPayable, a.instant("2025-12-31", 600), a.instant("2024-12-31", 550))
+            facts.add(Debt.longTermDebt, b.instant("2024-12-31", 250))
+        }
+        #expect(kept.previous == 550)
+        #expect(kept.history.map(\.value) == [550, 600])
+
+        // Its 2024 value is zero: the order starts again from the top, and LongTermDebt wins over the advances.
+        let movedOn = Self.debt { facts in
+            facts.add(Debt.notesPayable, a.instant("2025-12-31", 600), a.instant("2024-12-31", 0))
+            facts.add(Debt.longTermDebt, a.instant("2024-12-31", 250))
+            facts.add(Debt.homeLoanBankAdvances, a.instant("2024-12-31", 330))
+        }
+        #expect(movedOn.previous == 250)
+        #expect(movedOn.history.map(\.value) == [250, 600])
+        #expect(!movedOn.historyBroken)
+    }
+
+    @Test("The history link compares the new alternative's long-term part across filings")
+    func linkAcrossFilings() {
+        let result = Self.debt { facts in
+            facts.add(Debt.withLeasesIncludingCurrent, b.instant("2023-12-31", 480), b.instant("2024-12-31", 505),
+                      a.instant("2024-12-31", 505), a.instant("2025-12-31", 530))
+            facts.add(Debt.shortTermBorrowings, b.instant("2023-12-31", 20), a.instant("2024-12-31", 25),
+                      a.instant("2025-12-31", 30))
+        }
+        #expect(result.history.map(\.fiscalYear) == [2023, 2024, 2025])
+        #expect(result.history.map(\.value) == [500, 530, 560])
         #expect(!result.historyBroken)
     }
 }
@@ -816,7 +1086,7 @@ struct MetricEngineChainsTests {
                            "PaymentsToAcquireOilAndGasPropertyAndEquipment"],
         .interestExpense: ["InterestExpense", "InterestExpenseNonoperating", "InterestExpenseDebt",
                            "InterestAndDebtExpense", "InterestExpenseOperating"],
-        .cash: ["CashAndCashEquivalentsAtCarryingValue", "Cash",
+        .cash: ["CashAndCashEquivalentsAtCarryingValue", "Cash", "CashCashEquivalentsAndFederalFundsSold",
                 "CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents"],
         .currentAssets: ["AssetsCurrent"],
         .currentLiabilities: ["LiabilitiesCurrent"],
@@ -833,8 +1103,16 @@ struct MetricEngineChainsTests {
         for key in MetricKey.allCases {
             #expect(MetricCatalog.chain(for: key) == (Self.table[key] ?? []), "\(key)")
         }
-        #expect(MetricCatalog.TotalDebt.branches == [["DebtLongtermAndShorttermCombinedAmount"], ["LongTermDebt"],
-                                                     ["LongTermDebtNoncurrent", "LongTermDebtCurrent"]])
+        // Amendment 1: the combined totals, then the long-term alternatives, in this order.
+        #expect(MetricCatalog.TotalDebt.branches == [
+            ["DebtLongtermAndShorttermCombinedAmount"], ["DebtAndCapitalLeaseObligations"],
+            ["LongTermDebt"], ["LongTermDebtNoncurrent", "LongTermDebtCurrent"],
+            ["LongTermDebtAndCapitalLeaseObligationsIncludingCurrentMaturities"],
+            ["LongTermDebtAndCapitalLeaseObligations", "LongTermDebtAndCapitalLeaseObligationsCurrent"],
+            ["NotesPayable"], ["FederalHomeLoanBankAdvancesLongTerm"],
+        ])
+        #expect((0..<8).map { MetricCatalog.TotalDebt.isCombined(branch: $0) }
+                == [true, true, false, false, false, false, false, false])
         #expect(MetricCatalog.TotalDebt.shortTermBorrowings == "ShortTermBorrowings")
         #expect(MetricCatalog.TotalDebt.commercialPaper == "CommercialPaper")
         #expect(MetricCatalog.epsKind(of: "EarningsPerShareDiluted") == .diluted)

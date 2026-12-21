@@ -37,7 +37,8 @@ nonisolated enum MetricCatalog {
         return nil
     }
 
-    /// The tag chain of a reported metric, tried in order (spec D4). Empty for total debt, which is a composite
+    /// The tag chain of a reported metric, tried in order (spec D4); for interest expense the largest magnitude among
+    /// the chain's tags wins instead (Amendment 1, `FactReader.choose`). Empty for total debt, which is a composite
     /// (`TotalDebt`), and for the computed metrics.
     static func chain(for key: MetricKey) -> [String] {
         switch key {
@@ -62,7 +63,9 @@ nonisolated enum MetricCatalog {
             ["InterestExpense", "InterestExpenseNonoperating", "InterestExpenseDebt", "InterestAndDebtExpense",
              "InterestExpenseOperating"]
         case .cash:
-            ["CashAndCashEquivalentsAtCarryingValue", "Cash", restrictedCashTag]
+            // Amendment 1: a bank's cash total, before the total with restricted cash.
+            ["CashAndCashEquivalentsAtCarryingValue", "Cash", "CashCashEquivalentsAndFederalFundsSold",
+             restrictedCashTag]
         case .currentAssets:
             ["AssetsCurrent"]
         case .currentLiabilities:
@@ -74,29 +77,50 @@ nonisolated enum MetricCatalog {
         }
     }
 
-    /// The composite total debt of spec D4.
+    /// The composite total debt of spec D4, as Amendment 1 builds it.
     nonisolated enum TotalDebt {
         static let combined = "DebtLongtermAndShorttermCombinedAmount"
+        static let combinedWithLeases = "DebtAndCapitalLeaseObligations"
         static let longTermDebt = "LongTermDebt"
         static let noncurrent = "LongTermDebtNoncurrent"
         static let currentPortion = "LongTermDebtCurrent"
+        static let withLeasesIncludingCurrent = "LongTermDebtAndCapitalLeaseObligationsIncludingCurrentMaturities"
+        static let withLeases = "LongTermDebtAndCapitalLeaseObligations"
+        static let withLeasesCurrent = "LongTermDebtAndCapitalLeaseObligationsCurrent"
+        static let notesPayable = "NotesPayable"
+        static let homeLoanBankAdvances = "FederalHomeLoanBankAdvancesLongTerm"
         static let shortTermBorrowings = "ShortTermBorrowings"
         static let commercialPaper = "CommercialPaper"
 
-        /// The long-term part, as branches tried in order. A branch of two tags is the first plus the second when
-        /// present; the first is its anchor (accession, dates, and the tag that must have a value).
-        static let branches: [[String]] = [[combined], [longTermDebt], [noncurrent, currentPortion]]
+        /// Step 1, the combined total, tried in order. Nothing is added to it, and a zero counts.
+        static let combinedBranches: [[String]] = [[combined], [combinedWithLeases]]
+
+        /// Step 2, the long-term part's alternatives, tried in order. A branch of two tags is the first plus the second
+        /// when present; the first is its anchor (accession, dates, and the tag that must have a value). An alternative
+        /// whose value is zero moves on to the next; the long-term part is zero only when every alternative that has a
+        /// value is zero.
+        static let longTermBranches: [[String]] = [[longTermDebt], [noncurrent, currentPortion],
+                                                   [withLeasesIncludingCurrent], [withLeases, withLeasesCurrent],
+                                                   [notesPayable], [homeLoanBankAdvances]]
+
+        /// Every branch, in the order of D4: the combined totals, then the long-term alternatives.
+        static let branches: [[String]] = combinedBranches + longTermBranches
+
+        /// Whether the branch at `index` of `branches` is a combined total (step 1).
+        static func isCombined(branch index: Int) -> Bool { index < combinedBranches.count }
 
         /// Every tag the composite reads.
-        static let tags: [String] = [combined, longTermDebt, noncurrent, currentPortion, shortTermBorrowings,
-                                     commercialPaper]
+        static let tags: [String] = branches.flatMap { $0 } + [shortTermBorrowings, commercialPaper]
 
         /// The rule in words.
         static let description = """
-            DebtLongtermAndShorttermCombinedAmount when present. Otherwise the long-term part (LongTermDebt, or \
-            LongTermDebtNoncurrent plus LongTermDebtCurrent when present), plus ShortTermBorrowings when present, \
-            plus CommercialPaper only when ShortTermBorrowings has no value for the period or is smaller. Missing \
-            when no long-term tag has a value.
+            DebtLongtermAndShorttermCombinedAmount, else DebtAndCapitalLeaseObligations, when present. Otherwise the \
+            long-term part: the first of LongTermDebt; LongTermDebtNoncurrent plus LongTermDebtCurrent when present; \
+            LongTermDebtAndCapitalLeaseObligationsIncludingCurrentMaturities; LongTermDebtAndCapitalLeaseObligations \
+            plus LongTermDebtAndCapitalLeaseObligationsCurrent when present; NotesPayable; \
+            FederalHomeLoanBankAdvancesLongTerm, that is not zero (zero only when all that have a value are zero); \
+            plus ShortTermBorrowings when present, plus CommercialPaper only when ShortTermBorrowings has no value for \
+            the period or is smaller. Missing when no long-term tag has a value.
             """
     }
 }

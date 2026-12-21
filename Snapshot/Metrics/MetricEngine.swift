@@ -104,8 +104,8 @@ nonisolated struct FactReader: Sendable {
 
     func result(for key: MetricKey, fiscalYear label: Int) -> MetricResult {
         let branches = Self.branches(for: key)
-        // Rule 5: for the current period, the chain in order.
-        guard let current = branches.indices.lazy.compactMap({ reading(key, branch: $0, period: 0) }).first else {
+        // Rule 5: for the current period, the chain in order (with the exceptions of Amendment 1, in `choose`).
+        guard let current = choose(key, order: Array(branches.indices), period: 0) else {
             return MetricResult(
                 key: key, current: nil, previous: nil, missing: otherCurrency(key) ?? .notInFiling,
                 previousMissing: nil, isComputed: false, isBasicEPS: false, includesRestrictedCash: false,
@@ -113,7 +113,7 @@ nonisolated struct FactReader: Sendable {
         }
 
         // Rule 5: for periods 1 to 4, the current value's tag or branch first, then the others in chain order
-        // (EPS: only tags of the current value's kind).
+        // (EPS: only tags of the current value's kind; interest expense: this order only breaks a tie).
         let order = [current.branch] + branches.indices.filter { index in
             guard index != current.branch else { return false }
             guard key == .epsDiluted else { return true }
@@ -123,7 +123,7 @@ nonisolated struct FactReader: Sendable {
         var kept: [(period: Int, reading: PeriodReading)] = [(0, current)]
         var historyBroken = false
         for k in ReportingPeriods.range.dropFirst() {
-            guard let found = order.lazy.compactMap({ reading(key, branch: $0, period: k) }).first else {
+            guard let found = choose(key, order: order, period: k) else {
                 continue  // no value for this year: a gap, linked across by the next year found
             }
             // Rule 7, against the nearest kept period (period k − 1 unless that year has no value).
@@ -176,10 +176,39 @@ nonisolated struct FactReader: Sendable {
 
     // MARK: - One period
 
+    /// The value for period k from the branches in `order` (rule 5): the first that has one, with the two exceptions
+    /// of Amendment 1.
+    /// - Interest expense: every tag of the chain that has a value (rules 1 to 4 and 6) is read, and the largest
+    ///   magnitude wins; rule 5 does not choose. On a tie the first in `order` is kept, so the years stay linked.
+    /// - Total debt: a long-term alternative whose long-term part is zero moves on to the next. That zero is used only
+    ///   when no alternative in the order has a nonzero long-term part; a combined total counts as it is.
+    func choose(_ key: MetricKey, order: [Int], period k: Int) -> PeriodReading? {
+        switch key {
+        case .interestExpense:
+            var largest: PeriodReading?
+            for index in order {
+                guard let found = reading(key, branch: index, period: k) else { continue }
+                if found.value > largest?.value ?? -.infinity { largest = found }   // strictly larger: a tie keeps the first
+            }
+            return largest
+        case .totalDebt:
+            break
+        default:
+            return order.lazy.compactMap { reading(key, branch: $0, period: k) }.first
+        }
+        var firstZero: PeriodReading?
+        for index in order {
+            guard let found = reading(key, branch: index, period: k) else { continue }
+            if MetricCatalog.TotalDebt.isCombined(branch: index) || found.linkValue != 0 { return found }
+            if firstZero == nil { firstZero = found }
+        }
+        return firstZero
+    }
+
     /// The value of one tag or branch for period k (rules 1 to 4 and 6), with the total-debt additions.
     func reading(_ key: MetricKey, branch: Int, period k: Int) -> PeriodReading? {
         guard let part = linkReading(key, branch: branch, period: k, accession: nil) else { return nil }
-        guard key == .totalDebt, Self.branches(for: key)[branch] != [MetricCatalog.TotalDebt.combined] else {
+        guard key == .totalDebt, !MetricCatalog.TotalDebt.isCombined(branch: branch) else {
             return part
         }
         return totalDebt(longTerm: part, period: k)

@@ -91,8 +91,8 @@ struct PresentationMetricPresenterTests {
         #expect(card.pill == nil)
         #expect(card.extraLine == nil)
         #expect(card.missingLabel == "Not reported")
-        let reason = "This filing doesn't report capital spending, so free cash flow can't be computed. "
-            + "The app never estimates a missing number."
+        let reason = "The SEC's data for this filing doesn't include capital spending, so free cash flow can't be "
+            + "computed. The app never estimates a missing number."
         #expect(card.missingReason == reason)
         #expect(card.accessibilityLabel == "Free cash flow, not reported, \(reason)")
 
@@ -134,7 +134,7 @@ struct PresentationMetricPresenterTests {
         #expect(missing.isMissing)
         #expect(missing.valueText == "Not reported")
         #expect(missing.change == nil)
-        #expect(missing.missingReason == "This filing doesn't report interest expense.")
+        #expect(missing.missingReason == "The SEC's data for this filing doesn't include interest expense.")
     }
 
     // MARK: Detail

@@ -63,11 +63,16 @@ nonisolated enum MetricCalculator {
     }
 
     /// The formula of `key` on its two inputs, in `MetricKey.inputs` order.
+    /// - Debt to equity with equity of zero or below gives `divisorZero` at exactly zero and `negativeEquity` below it,
+    ///   even when total debt is missing (Amendment 1).
     /// - A missing (or non-finite) input gives `inputMissing` with every such input, in formula order.
     /// - A zero divisor gives `divisorZero`; debt to equity with equity below zero gives `negativeEquity`.
     /// - A result that is not finite (an overflow) gives `divisorZero` for a ratio and `inputMissing` for free cash
     ///   flow.
     static func compute(_ key: MetricKey, _ first: Double?, _ second: Double?) -> Outcome {
+        if key == .debtToEquity, let equity = second.flatMap(MetricValue.finite), equity <= 0 {
+            return .missing(equity == 0 ? .divisorZero(key.inputs[1]) : .negativeEquity)
+        }
         let missing = zip(key.inputs, [first, second]).compactMap { input, value in
             value.flatMap(MetricValue.finite) == nil ? input : nil
         }

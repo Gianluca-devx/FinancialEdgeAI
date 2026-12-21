@@ -115,6 +115,50 @@ struct MetricCalculatorMissingTests {
         #expect(result.history.map(\.fiscalYear) == [2024])
     }
 
+    @Test("Debt to equity: equity below zero gives negativeEquity even when total debt is missing (Amendment 1)")
+    func negativeEquityWithoutDebt() {
+        let result = computed(.debtToEquity, [input(.totalDebt, [:]),
+                                              input(.shareholdersEquity, [2025: -40, 2024: -25])])
+        #expect(result.current == nil)
+        #expect(result.missing == .negativeEquity)
+        #expect(result.previous == nil)
+        #expect(result.previousMissing == nil)   // shown only beside a current value
+        #expect(result.history.isEmpty)
+
+        // The same with no total debt result at all.
+        let alone = MetricCalculator.result(
+            for: .debtToEquity, inputs: [.shareholdersEquity: input(.shareholdersEquity, [2025: -40])])
+        #expect(alone.missing == .negativeEquity)
+        #expect(MetricCalculator.compute(.debtToEquity, nil, -40) == .missing(.negativeEquity))
+
+        // End to end: a filing with negative equity and no debt tag at all.
+        var facts = FactsBuilder()
+        facts.history("StockholdersEquity", [2024: -25, 2025: -40], instant: true)
+        let report = Northvale.report(facts)
+        #expect(report.metrics.first { $0.key == .totalDebt }?.missing == .notInFiling)
+        #expect(report.metrics.first { $0.key == .debtToEquity }?.missing == .negativeEquity)
+    }
+
+    @Test("Debt to equity: equity of exactly zero gives divisorZero even when total debt is missing")
+    func zeroEquityWithoutDebt() {
+        let result = computed(.debtToEquity, [input(.totalDebt, [:]), input(.shareholdersEquity, [2025: 0])])
+        #expect(result.missing == .divisorZero(.shareholdersEquity))
+        #expect(MetricCalculator.compute(.debtToEquity, nil, 0) == .missing(.divisorZero(.shareholdersEquity)))
+        #expect(MetricCalculator.compute(.debtToEquity, nil, -0.0) == .missing(.divisorZero(.shareholdersEquity)))
+    }
+
+    @Test("Debt to equity: a missing equity, or a positive one with no debt, still gives inputMissing")
+    func debtToEquityInputsMissing() {
+        #expect(MetricCalculator.compute(.debtToEquity, nil, 350) == .missing(.inputMissing([.totalDebt])))
+        #expect(MetricCalculator.compute(.debtToEquity, 800, nil) == .missing(.inputMissing([.shareholdersEquity])))
+        #expect(MetricCalculator.compute(.debtToEquity, nil, nil)
+                == .missing(.inputMissing([.totalDebt, .shareholdersEquity])))
+        #expect(MetricCalculator.compute(.debtToEquity, nil, -.infinity)
+                == .missing(.inputMissing([.totalDebt, .shareholdersEquity])))
+        // Another ratio is not changed: a missing numerator still comes first.
+        #expect(MetricCalculator.compute(.currentRatio, nil, 0) == .missing(.inputMissing([.currentAssets])))
+    }
+
     @Test("A prior year that cannot be computed gives previousMissing with its reason")
     func previousMissing() {
         let noPrior = computed(.operatingMargin, [input(.operatingIncome, [2025: 90, 2024: 60]),

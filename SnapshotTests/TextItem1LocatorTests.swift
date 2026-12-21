@@ -288,6 +288,15 @@ struct TextItem1LocatorTests {
         #expect(Item1Locator.businessText(in: text) == nil)
     }
 
+    @Test("The search goes on past an end line: a short section ended by Item 1A, then a later heading with 150 words")
+    func fallbackPastEndLine() throws {
+        let short = S.body(100, seed: 52), later = S.body(180, seed: 53)
+        let text = S.lines(["Business"], short, ["Item 1A. Risk Factors"], S.body(120, seed: 54), ["Our Business"], later)
+        let found = try #require(Item1Locator.businessText(in: text))
+        #expect(found.foundBy == .fallback)
+        #expect(found.text == later.joined(separator: "\n"))
+    }
+
     @Test("Thousands of short fallback sections are read in linear time")
     func manyFallbackHeadingsStayFast() {
         let paragraph = S.sentence(30, seed: 48)

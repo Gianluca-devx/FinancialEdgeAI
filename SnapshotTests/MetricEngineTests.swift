@@ -970,6 +970,17 @@ struct MetricEngineTotalDebtAmendmentTests {
         #expect(result.source?.tags == [Debt.homeLoanBankAdvances, Debt.shortTermBorrowings])
     }
 
+    @Test("Rule 3 reads the new alternatives too: one only in another currency gives otherCurrency",
+          arguments: [Debt.combinedWithLeases, Debt.withLeasesIncludingCurrent, Debt.withLeases, Debt.notesPayable,
+                      Debt.homeLoanBankAdvances])
+    func newAlternativeOtherCurrency(tag: String) {
+        let result = Self.debt { facts in
+            facts.add(tag, unit: "CAD", a.instant("2025-12-31", 640))
+        }
+        #expect(result.current == nil)
+        #expect(result.missing == .otherCurrency("CAD"))
+    }
+
     @Test("A combined total counts as it is, a zero included (step 1 has no zero rule)")
     func combinedZeroCounts() {
         let result = Self.debt { facts in

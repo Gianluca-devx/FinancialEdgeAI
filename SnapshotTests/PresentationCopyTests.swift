@@ -34,7 +34,7 @@ struct PresentationCopyTests {
             // The sentence names what it is about.
             switch reason {
             case .notInFiling:
-                #expect(text == "This filing doesn't report \(Copy.Numbers.lowercasedLabel(key)).")
+                #expect(text == "The SEC's data for this filing doesn't include \(Copy.Numbers.lowercasedLabel(key)).")
             case .otherCurrency(let unit):
                 let code = String(unit.prefix { $0 != "/" })
                 #expect(text == "The filing reports this in \(code), not US dollars.")
@@ -42,6 +42,7 @@ struct PresentationCopyTests {
                 for input in inputs.isEmpty ? key.inputs : inputs {
                     #expect(text.contains(Copy.Numbers.lowercasedLabel(input)), "\(input) in: \(text)")
                 }
+                #expect(text.hasPrefix("The SEC's data for this filing doesn't include "))
                 #expect(text.contains("so \(Copy.Numbers.lowercasedLabel(key)) can't be computed."))
                 #expect(text.hasSuffix("The app never estimates a missing number."))
             case .divisorZero(let divisor):
@@ -66,11 +67,12 @@ struct PresentationCopyTests {
 
     @Test("The missing reasons, word for word")
     func missingWording() {
-        #expect(Copy.Numbers.missingReason(.notInFiling, key: .revenue) == "This filing doesn't report revenue.")
+        #expect(Copy.Numbers.missingReason(.notInFiling, key: .revenue)
+                == "The SEC's data for this filing doesn't include revenue.")
         #expect(Copy.Numbers.missingReason(.notInFiling, key: .epsDiluted)
-                == "This filing doesn't report EPS (per share).")
+                == "The SEC's data for this filing doesn't include EPS (per share).")
         #expect(Copy.Numbers.missingReason(.notInFiling, key: .shareholdersEquity)
-                == "This filing doesn't report shareholders' equity.")
+                == "The SEC's data for this filing doesn't include shareholders' equity.")
         #expect(Copy.Numbers.missingReason(.otherCurrency("CAD"), key: .revenue)
                 == "The filing reports this in CAD, not US dollars.")
         #expect(Copy.Numbers.missingReason(.otherCurrency("EUR/shares"), key: .epsDiluted)
@@ -81,11 +83,11 @@ struct PresentationCopyTests {
                     == "The filing reports this in another currency, not US dollars.")
         }
         #expect(Copy.Numbers.missingReason(.inputMissing([.operatingCashFlow, .capitalSpending]), key: .freeCashFlow)
-                == "This filing doesn't report operating cash flow or capital spending, so free cash flow can't be "
-                + "computed. The app never estimates a missing number.")
+                == "The SEC's data for this filing doesn't include operating cash flow or capital spending, so free "
+                + "cash flow can't be computed. The app never estimates a missing number.")
         #expect(Copy.Numbers.missingReason(.inputMissing([]), key: .netMargin)
-                == "This filing doesn't report net income or revenue, so net margin can't be computed. "
-                + "The app never estimates a missing number.")
+                == "The SEC's data for this filing doesn't include net income or revenue, so net margin can't be "
+                + "computed. The app never estimates a missing number.")
         #expect(Copy.Numbers.missingReason(.divisorZero(.revenue), key: .operatingMargin)
                 == "The filing reports revenue as zero, so this can't be computed.")
         #expect(Copy.Numbers.missingReason(.negativeEquity, key: .debtToEquity)

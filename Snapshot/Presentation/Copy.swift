@@ -238,14 +238,14 @@ nonisolated enum Copy {
         static func missingReason(_ reason: MissingReason, key: MetricKey) -> String {
             switch reason {
             case .notInFiling:
-                return "This filing doesn't report \(lowercasedLabel(key))."
+                return "The SEC's data for this filing doesn't include \(lowercasedLabel(key))."
             case .otherCurrency(let code):
                 return "The filing reports this in \(currencyCode(code)), not US dollars."
             case .inputMissing(let inputs):
                 let names = (inputs.isEmpty ? key.inputs : inputs).map(lowercasedLabel)
                 let list = names.isEmpty ? "the numbers it needs" : joined(names, with: Spoken.or)
-                return "This filing doesn't report \(list), so \(lowercasedLabel(key)) can't be computed. "
-                    + "The app never estimates a missing number."
+                return "The SEC's data for this filing doesn't include \(list), so \(lowercasedLabel(key)) can't be "
+                    + "computed. The app never estimates a missing number."
             case .divisorZero(let divisor):
                 return "The filing reports \(lowercasedLabel(divisor)) as zero, so this can't be computed."
             case .negativeEquity:

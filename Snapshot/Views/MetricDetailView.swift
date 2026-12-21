@@ -23,7 +23,7 @@ struct MetricDetailContentView: View {
             VStack(alignment: .leading, spacing: 0) {
                 Text(display.subtitle)
                     .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color(Theme.neutralText))
                     .fixedSize(horizontal: false, vertical: true)
                 Text(display.title)
                     .font(.title.bold())
@@ -75,7 +75,7 @@ struct MetricDetailContentView: View {
             if let noPrior = display.noPriorLine {
                 Text(noPrior)
                     .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color(Theme.neutralText))
             }
         }
         .accessibilityElement(children: .combine)
@@ -86,12 +86,12 @@ struct MetricDetailContentView: View {
             if let label = display.missingLabel {
                 Text(label)
                     .font(.title2.weight(.semibold))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color(Theme.neutralText))
             }
             if let reason = display.missingReason {
                 Text(reason)
                     .font(.body)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color(Theme.neutralText))
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -127,7 +127,7 @@ struct MetricDetailContentView: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 .font(.footnote)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color(Theme.neutralText))
                 .padding(.horizontal, 4)
                 .accessibilityElement(children: .combine)
             }
@@ -172,7 +172,7 @@ extension MetricDetailContentView {
         private func valueText(alignment: HorizontalAlignment) -> some View {
             MetricCardView.FittingText(row.value, styles: [.body, .subheadline, .footnote, .caption],
                                        alignment: alignment)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color(Theme.neutralText))
                 .monospacedDigit()
         }
     }
@@ -199,7 +199,7 @@ struct MetricChartView: View {
             Text(chart.heading)
                 .font(.footnote.weight(.semibold))
                 .textCase(.uppercase)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color(Theme.neutralText))
                 .accessibilityAddTraits(.isHeader)
             Group {
                 if dynamicTypeSize.isAccessibilitySize {
@@ -217,7 +217,7 @@ struct MetricChartView: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 .font(.footnote)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color(Theme.neutralText))
                 .accessibilityElement(children: .combine)
             }
         }

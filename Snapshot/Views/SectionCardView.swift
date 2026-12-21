@@ -16,7 +16,7 @@ struct SectionCardView: View {
             Text(card.title)
                 .font(.footnote.weight(.semibold))
                 .textCase(.uppercase)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color(Theme.neutralText))
                 .padding(.horizontal, 4)
                 .accessibilityAddTraits(.isHeader)
             cardBody
@@ -37,7 +37,7 @@ struct SectionCardView: View {
                     if let body = card.body {
                         Text(body)
                             .font(card.headline == nil ? .body : .subheadline)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Color(Theme.neutralText))
                     }
                 }
             case .text:
@@ -59,7 +59,7 @@ struct SectionCardView: View {
                     Text(note)
                 }
                 .font(.footnote)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color(Theme.neutralText))
                 .padding(.top, 10)
             }
         }
@@ -76,7 +76,7 @@ struct SectionCardView: View {
             ProgressView()
             Text(Copy.Sections.writing)
                 .font(card.kind == .writing ? .body : .footnote)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color(Theme.neutralText))
         }
         .frame(minHeight: 24)
     }

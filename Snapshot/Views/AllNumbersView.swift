@@ -85,7 +85,7 @@ struct MoreNumberRowView: View {
             if let subtitle = row.subtitle {
                 Text(subtitle)
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color(Theme.neutralText))
             }
         }
         .fixedSize(horizontal: false, vertical: true)
@@ -94,7 +94,7 @@ struct MoreNumberRowView: View {
     private func values(alignment: HorizontalAlignment, wraps: Bool) -> some View {
         VStack(alignment: alignment, spacing: 4) {
             MetricCardView.FittingText(row.valueText, styles: Self.valueStyles, alignment: alignment, wraps: wraps)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color(Theme.neutralText))
                 .monospacedDigit()
             if showsChange, let change = row.change {
                 ChangePillView(pill: change, textStyle: .caption)

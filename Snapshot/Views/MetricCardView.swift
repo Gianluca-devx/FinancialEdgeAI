@@ -27,18 +27,18 @@ struct MetricCardView: View {
         VStack(alignment: .leading, spacing: 6) {
             Text(card.label)
                 .font(.footnote)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color(Theme.neutralText))
                 .fixedSize(horizontal: false, vertical: true)
             if card.isMissing {
                 if let label = card.missingLabel {
                     Text(label)
                         .font(.headline)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color(Theme.neutralText))
                 }
                 if let reason = card.missingReason {
                     Text(reason)
                         .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color(Theme.neutralText))
                         .fixedSize(horizontal: false, vertical: true)
                 }
             } else {
@@ -52,7 +52,7 @@ struct MetricCardView: View {
                 if let extra = card.extraLine {
                     Text(Self.keepingNumbersWhole(extra))
                         .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color(Theme.neutralText))
                         .monospacedDigit()
                         .fixedSize(horizontal: false, vertical: true)
                 }

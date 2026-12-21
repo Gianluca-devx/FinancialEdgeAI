@@ -106,12 +106,12 @@ struct SnapshotContentView: View {
             if let detail = display.header.detailLine {
                 Text(detail)
                     .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color(Theme.neutralText))
                     .padding(.top, 4)
             }
             WholeNumbersText(display.header.reportLine)
                 .font(.footnote)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color(Theme.neutralText))
                 .padding(.top, 8)
             if let badge = display.header.offlineBadge {
                 OfflineBadgeView(text: badge)
@@ -209,7 +209,7 @@ struct SnapshotContentView: View {
             }
         }
         .font(.footnote)
-        .foregroundStyle(.secondary)
+        .foregroundStyle(Color(Theme.neutralText))
         .padding(.horizontal, 4)
         .fixedSize(horizontal: false, vertical: true)
         .accessibilityElement(children: .combine)
@@ -278,7 +278,7 @@ extension SnapshotContentView {
             Text(text)
                 .font(.footnote.weight(.semibold))
                 .textCase(.uppercase)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color(Theme.neutralText))
                 .padding(.horizontal, 4)
                 .accessibilityAddTraits(.isHeader)
         }
@@ -296,7 +296,7 @@ extension SnapshotContentView {
                 VStack(alignment: .leading, spacing: 6) { items }
             }
             .font(.caption)
-            .foregroundStyle(.secondary)
+            .foregroundStyle(Color(Theme.neutralText))
         }
 
         @ViewBuilder
@@ -328,7 +328,7 @@ extension SnapshotContentView {
                     .fixedSize(horizontal: false, vertical: true)
             }
             .font(.footnote)
-            .foregroundStyle(.secondary)
+            .foregroundStyle(Color(Theme.neutralText))
             .padding(.horizontal, 4)
             .accessibilityElement(children: .combine)
         }

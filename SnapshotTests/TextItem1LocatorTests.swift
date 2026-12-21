@@ -267,6 +267,20 @@ struct TextItem1LocatorTests {
         #expect(found.text == enough.joined(separator: "\n"))
     }
 
+    @Test("Each fallback section is held to 150 words: 149 moves on, exactly 150 wins")
+    func fallbackMinimumPerSection() throws {
+        let short = S.body(149, seed: 49), exact = S.body(150, seed: 50)
+        let text = S.lines(["Business"], short, ["Business"], exact, ["Item 1A. Risk Factors"], S.body(400, seed: 51))
+        let found = try #require(Item1Locator.businessText(in: text))
+        #expect(found.foundBy == .fallback)
+        #expect(found.words == 150)
+        #expect(found.text == exact.joined(separator: "\n"))
+
+        // A single fallback section of exactly 150 words is enough on its own.
+        let alone = try #require(Item1Locator.businessText(in: S.lines(["Our Business"], exact)))
+        #expect(alone.words == 150)
+    }
+
     @Test("Short fallback sections are never joined: when none has 150 words, nil")
     func fallbackAllShort() {
         let text = S.lines(["Business"], S.body(100, seed: 45), ["Business"], S.body(100, seed: 46),

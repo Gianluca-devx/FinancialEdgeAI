@@ -631,6 +631,28 @@ struct MetricEngineSpecialTagsTests {
         #expect(!result.historyBroken)
     }
 
+    @Test("Interest expense: a tie keeps the first in order (the chain for the current year, then the current tag)")
+    func interestTieKeepsFirst() {
+        // The current year: two tags of the same size in one filing, the chain's first is kept.
+        var same = FactsBuilder()
+        same.add("InterestExpenseNonoperating", a.year("2025-12-31", 40))
+        same.add("InterestExpense", a.year("2025-12-31", 40))
+        #expect(Northvale.metric(.interestExpense, same).source?.tags == ["InterestExpense"])
+
+        // The prior year: the current value's tag (from the latest filing) ties with an earlier chain tag from the
+        // older filing. The current tag is kept, so 2024 links by accession; the older filing's tag would not link,
+        // because that filing has no value for 2025.
+        var facts = FactsBuilder()
+        facts.add("InterestExpenseNonoperating", a.year("2025-12-31", 40), a.year("2024-12-31", 35))
+        facts.add("InterestExpense", a.year("2025-12-31", 12), b.year("2024-12-31", 35), b.year("2023-12-31", 30))
+        let result = Northvale.metric(.interestExpense, facts)
+        #expect(result.source?.tags == ["InterestExpenseNonoperating"])
+        #expect(result.previous == 35)
+        #expect(result.history.map(\.fiscalYear) == [2023, 2024, 2025])
+        #expect(result.history.map(\.value) == [30, 35, 40])
+        #expect(!result.historyBroken)
+    }
+
     @Test("Interest expense: rule 7 still links the years, so a largest value that does not link stops the history")
     func interestLinkStillApplies() {
         var facts = FactsBuilder()

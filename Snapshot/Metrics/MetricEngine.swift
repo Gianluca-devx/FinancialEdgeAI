@@ -104,7 +104,7 @@ nonisolated struct FactReader: Sendable {
 
     func result(for key: MetricKey, fiscalYear label: Int) -> MetricResult {
         let branches = Self.branches(for: key)
-        // Rule 5: for the current period, the chain in order.
+        // Rule 5: for the current period, the chain in order (with the exceptions of Amendment 1, in `choose`).
         guard let current = choose(key, order: Array(branches.indices), period: 0) else {
             return MetricResult(
                 key: key, current: nil, previous: nil, missing: otherCurrency(key) ?? .notInFiling,
@@ -113,7 +113,7 @@ nonisolated struct FactReader: Sendable {
         }
 
         // Rule 5: for periods 1 to 4, the current value's tag or branch first, then the others in chain order
-        // (EPS: only tags of the current value's kind).
+        // (EPS: only tags of the current value's kind; interest expense: this order only breaks a tie).
         let order = [current.branch] + branches.indices.filter { index in
             guard index != current.branch else { return false }
             guard key == .epsDiluted else { return true }

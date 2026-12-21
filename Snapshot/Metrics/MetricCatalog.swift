@@ -37,7 +37,8 @@ nonisolated enum MetricCatalog {
         return nil
     }
 
-    /// The tag chain of a reported metric, tried in order (spec D4). Empty for total debt, which is a composite
+    /// The tag chain of a reported metric, tried in order (spec D4); for interest expense the largest magnitude among
+    /// the chain's tags wins instead (Amendment 1, `FactReader.choose`). Empty for total debt, which is a composite
     /// (`TotalDebt`), and for the computed metrics.
     static func chain(for key: MetricKey) -> [String] {
         switch key {

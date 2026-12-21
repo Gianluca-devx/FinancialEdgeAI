@@ -848,3 +848,76 @@ project. A skeptic per lens tried to refute each finding. No company name appear
 - the SEC client spacing;
 - tamper tests for every D3 rule;
 - a reproducible live check.
+
+## Amendment 1 (2026-12-21): after the live check
+
+**What was seen first.** This amendment was written after the live check's two runs (12 drawn filers: 11 built, the
+20-F filer refused as planned) and after the adversarial number check on 7 of the 11 built filers (the bank, the insurer,
+the two OTC filers, the cross-reference-index filer, and two Nasdaq or NYSE filers chosen for their missing metrics). The
+check compared 118 values with the filings' own statements:
+- 92 matched, and 14 were lines the statements do not show;
+- 8 were missing in the app although the filing shows them;
+- 4 differed, from 2 causes (interest expense, and a prior-year total debt of 0).
+
+The core numbers matched wherever the app had them: revenue, net income and diluted EPS. Counts only; the details are
+in the git-ignored `RealSet/snapshot-live/`.
+
+**The causes found:**
+- **Total debt** is reported under tags outside the D4 chain: `LongTermDebtAndCapitalLeaseObligationsIncludingCurrentMaturities`,
+  `LongTermDebtAndCapitalLeaseObligations` (+ `…Current`), `DebtAndCapitalLeaseObligations` and `NotesPayable`. Total debt
+  was found under one of these in 4 of the 7 checked filers.
+- **A zero hides the real value:** one bank tagged a hidden `LongTermDebt` of 0 for the prior year. Its borrowings line was
+  tagged `FederalHomeLoanBankAdvancesLongTerm`, so the app showed a prior-year total debt of 0.
+- **The wrong interest tag wins:** one filer carries `InterestExpense` for one kind of note only. The income statement's
+  total is under `InterestExpenseNonoperating`, so interest expense and interest coverage were wrong.
+- **Cash:** one bank tags its cash total `CashCashEquivalentsAndFederalFundsSold`.
+- **Values only with a dimension:** the SEC's company facts drop them (two-class EPS; capital spending under a custom
+  axis). The app cannot see these values, so "This filing doesn't report …" was untrue there.
+- **Debt to equity reason:** with negative equity and no total debt, it gave "doesn't report total debt" instead of the
+  negative-equity reason.
+- **Item 1 not found:** the cross-reference-index filer heads its section "Business" deep in the document, and the
+  fallback did not find it.
+
+**The changes:**
+1. **Total debt (D4)** is built in this order:
+   1. The combined total: `DebtLongtermAndShorttermCombinedAmount`, else `DebtAndCapitalLeaseObligations`.
+   2. Otherwise the long-term part: the first alternative in this order that has a nonzero value for the period:
+      - `LongTermDebt`;
+      - `LongTermDebtNoncurrent` (+ `LongTermDebtCurrent` when present);
+      - `LongTermDebtAndCapitalLeaseObligationsIncludingCurrentMaturities`;
+      - `LongTermDebtAndCapitalLeaseObligations` (+ `LongTermDebtAndCapitalLeaseObligationsCurrent` when present);
+      - `NotesPayable`;
+      - `FederalHomeLoanBankAdvancesLongTerm`.
+
+      If every alternative that has a value is zero, the long-term part is zero. Rule 5 still orders the alternatives
+      for periods 1 to 4: the current period's alternative comes first, then the order above. A zero moves on to the
+      next alternative.
+   3. Steps 3 and 4 (`ShortTermBorrowings`, `CommercialPaper`) are unchanged.
+2. **Interest expense:** among the chain's tags that pass rules 1 to 4 and 6 for a period, the largest magnitude wins.
+   Rule 5 does not apply here, because a chain tag can be a part of the statement's total but never more than it.
+   Rule 7 still links the years.
+3. **Cash:** the chain becomes `CashAndCashEquivalentsAtCarryingValue`, `Cash`, `CashCashEquivalentsAndFederalFundsSold`,
+   then the restricted total.
+4. **Debt to equity:** when shareholders' equity has a value of zero or below, the reason is `negativeEquity` (or
+   `divisorZero` at exactly zero, as before), even when total debt is missing.
+5. **The copy for missing numbers:**
+   - `notInFiling`: "The SEC's data for this filing doesn't include <label, lower case>."
+   - `inputMissing`: "The SEC's data for this filing doesn't include <inputs, lower case, joined with "or">, so <label,
+     lower case> can't be computed. The app never estimates a missing number."
+   - Both are true when a value is truly absent, when it sits under a tag the app does not read, and when it has a
+     dimension.
+6. **The Item 1 fallback** tries each standalone heading line that matches, in document order. The first whose section
+   has at least 150 words wins (it no longer stops at the first match). The cause is checked on the live filer's
+   document before the fix, and any further change is written here first.
+
+**Not changed, recorded:**
+- **Dimensional-only values** (two-class EPS, capital spending under a custom axis) stay missing, with the accurate copy
+  above.
+- **Net margin** can look high when net income includes a one-off gain from discontinued operations. It is correct by D4.
+- **The texts:** the number check counted 5 claims that the business text does not support, in 12 written summaries
+  (2 of 6 companies). Examples: a segment count, and the state of incorporation read as the headquarters. Product 1 had
+  measured 0 invented items on its 21 texts. The note "It can miss details." does not say a summary can be wrong. That
+  wording is the user's decision (open after v1).
+
+**Tests and checks:** each change gets a test and a tamper patch, recorded with the others. The live check is run again
+on the same draw, and the number check on the same 7 filers, after the fixes.

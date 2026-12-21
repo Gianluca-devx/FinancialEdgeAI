@@ -658,6 +658,25 @@ struct MetricEngineSpecialTagsTests {
         #expect(Northvale.metric(.cash, facts).current == 68)
     }
 
+    @Test("Cash: a bank's total with federal funds sold comes after Cash and before the restricted total, unmarked")
+    func cashWithFederalFunds() {
+        let fedFunds = "CashCashEquivalentsAndFederalFundsSold"
+        var facts = FactsBuilder()
+        facts.add(MetricCatalog.restrictedCashTag, a.instant("2025-12-31", 95), a.instant("2024-12-31", 88))
+        facts.add(fedFunds, a.instant("2025-12-31", 82), a.instant("2024-12-31", 77))
+        let bank = Northvale.metric(.cash, facts)
+        #expect(bank.current == 82)
+        #expect(bank.previous == 77)
+        #expect(bank.source?.tags == [fedFunds])
+        #expect(!bank.includesRestrictedCash)
+
+        // Cash, and the carrying value before it, still come first.
+        facts.add("Cash", a.instant("2025-12-31", 64))
+        #expect(Northvale.metric(.cash, facts).source?.tags == ["Cash"])
+        facts.add("CashAndCashEquivalentsAtCarryingValue", a.instant("2025-12-31", 61))
+        #expect(Northvale.metric(.cash, facts).current == 61)
+    }
+
     @Test("Cash from the restricted total alone is marked restricted")
     func restrictedCash() {
         var facts = FactsBuilder()
@@ -1034,7 +1053,7 @@ struct MetricEngineChainsTests {
                            "PaymentsToAcquireOilAndGasPropertyAndEquipment"],
         .interestExpense: ["InterestExpense", "InterestExpenseNonoperating", "InterestExpenseDebt",
                            "InterestAndDebtExpense", "InterestExpenseOperating"],
-        .cash: ["CashAndCashEquivalentsAtCarryingValue", "Cash",
+        .cash: ["CashAndCashEquivalentsAtCarryingValue", "Cash", "CashCashEquivalentsAndFederalFundsSold",
                 "CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents"],
         .currentAssets: ["AssetsCurrent"],
         .currentLiabilities: ["LiabilitiesCurrent"],

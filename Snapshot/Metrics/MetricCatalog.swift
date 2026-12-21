@@ -62,7 +62,9 @@ nonisolated enum MetricCatalog {
             ["InterestExpense", "InterestExpenseNonoperating", "InterestExpenseDebt", "InterestAndDebtExpense",
              "InterestExpenseOperating"]
         case .cash:
-            ["CashAndCashEquivalentsAtCarryingValue", "Cash", restrictedCashTag]
+            // Amendment 1: a bank's cash total, before the total with restricted cash.
+            ["CashAndCashEquivalentsAtCarryingValue", "Cash", "CashCashEquivalentsAndFederalFundsSold",
+             restrictedCashTag]
         case .currentAssets:
             ["AssetsCurrent"]
         case .currentLiabilities:

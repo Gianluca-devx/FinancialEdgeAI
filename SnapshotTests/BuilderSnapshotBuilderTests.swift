@@ -409,6 +409,15 @@ struct BuilderNumbersTests {
         #expect(snapshot.name == "QUILLON HEALTH INC")
     }
 
+    @Test("The listing's name, used when the profile's is blank, is kept without the white space around it")
+    func trimmedListingName() async throws {
+        let listing = CompanyListing(cik: C.quillonCIK, name: " QUILLON HEALTH INC\n", tickers: ["QLHC"],
+                                     exchange: "NYSE")
+        let client = BuilderFakeClient(C.quillonReplies(submissions: .data(C.quillonSubmissions(name: " "))))
+        let snapshot = try await Self.builder(client).numbers(for: listing)
+        #expect(snapshot.name == "QUILLON HEALTH INC")
+    }
+
     @Test("A blank listing exchange falls back to the profile's first exchange", arguments: ["", "  "])
     func blankExchangeFallback(exchange: String) async throws {
         let listing = CompanyListing(cik: C.quillonCIK, name: "QUILLON HEALTH INC", tickers: ["QLHC"],

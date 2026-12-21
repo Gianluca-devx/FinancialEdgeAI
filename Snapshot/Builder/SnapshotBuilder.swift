@@ -12,7 +12,7 @@ import Foundation
 
 /// Builds a company's snapshot from the SEC's files. Throws `BuildError`; a cancellation (`CancellationError` or
 /// `URLError.cancelled`) is rethrown as it is, never wrapped, and a task cancelled during a request stops with
-/// `CancellationError` whatever the request returned.
+/// `CancellationError` when the request returned data or failed with any other error.
 nonisolated struct SnapshotBuilder: SnapshotBuilding {
     private let client: any SECFetching
     private let now: @Sendable () -> Date
@@ -59,7 +59,7 @@ nonisolated struct SnapshotBuilder: SnapshotBuilding {
         return CompanySnapshot(
             schemaVersion: CompanySnapshot.currentSchemaVersion,
             cik: listing.cik,
-            name: Self.nonEmpty(profile.name) ?? listing.name,
+            name: Self.nonEmpty(profile.name) ?? Self.nonEmpty(listing.name) ?? listing.name,
             tickers: listing.tickers.isEmpty ? profile.tickers : listing.tickers,
             exchange: listing.exchange.flatMap(Self.nonEmpty) ?? profile.exchanges.first.flatMap(Self.nonEmpty),
             industry: profile.industry,

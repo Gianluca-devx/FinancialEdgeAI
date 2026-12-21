@@ -81,10 +81,23 @@ nonisolated protocol CompanyStoring: Sendable {
 nonisolated protocol SnapshotBuilding: Sendable {
     /// Submissions and facts: a snapshot whose texts are nil. Throws `BuildError`.
     func numbers(for listing: CompanyListing) async throws -> CompanySnapshot
+    /// The same, telling `progress` the stage reached: `.readingNumbers` once the annual report is found, before the
+    /// facts are fetched. The stage line follows it, so "Finding the annual report…" shows while the submissions load.
+    func numbers(for listing: CompanyListing,
+                 progress: @escaping @Sendable (LoadStage) async -> Void) async throws -> CompanySnapshot
     /// The document and Item 1. Nil when Item 1 is not found. Throws `BuildError`.
     func businessText(for snapshot: CompanySnapshot) async throws -> BusinessText?
     /// The two texts, by spec D5.
     func texts(from business: BusinessText?, writer: any SectionWriter) async -> CompanyTexts
+}
+
+extension SnapshotBuilding {
+    /// A builder with no finer steps reports `.readingNumbers` at once.
+    func numbers(for listing: CompanyListing,
+                 progress: @escaping @Sendable (LoadStage) async -> Void) async throws -> CompanySnapshot {
+        await progress(.readingNumbers)
+        return try await numbers(for: listing)
+    }
 }
 
 /// The SEC's company list, cached.

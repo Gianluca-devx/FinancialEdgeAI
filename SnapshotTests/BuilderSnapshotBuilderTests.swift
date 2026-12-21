@@ -314,6 +314,19 @@ nonisolated enum BuilderCompanies {
     }
 }
 
+/// The stages a builder reported, each with the requests made so far.
+nonisolated final class BuilderStageLog: Sendable {
+    nonisolated struct Report: Sendable {
+        let stage: LoadStage
+        let urls: [URL]
+    }
+
+    private let state = Mutex<[Report]>([])
+
+    func append(_ stage: LoadStage, urls: [URL]) { state.withLock { $0.append(Report(stage: stage, urls: urls)) } }
+    var reports: [Report] { state.withLock { $0 } }
+}
+
 // MARK: - numbers(for:)
 
 @MainActor
@@ -491,6 +504,33 @@ struct BuilderNumbersTests {
         let snapshot = try await Self.builder(client).numbers(for: C.quillon)
         #expect(snapshot.filing.accession == C.quillonAccession)
         #expect(snapshot.metric(.revenue)?.current == nil)
+    }
+
+    // MARK: Progress
+
+    @Test("The stage moves to reading the numbers once the report is found, after the submissions and before the facts")
+    func progressBetweenSubmissionsAndFacts() async throws {
+        let client = try Self.northwickClient()
+        let seen = BuilderStageLog()
+        _ = try await Self.builder(client).numbers(for: C.northwick, progress: { stage in
+            seen.append(stage, urls: client.urls)
+        })
+        let reports = seen.reports
+        try #require(reports.count == 1)
+        #expect(reports[0].stage == .readingNumbers)
+        #expect(reports[0].urls == [C.submissionsURL(C.northwick.cik)], "after the submissions, before the facts")
+        #expect(client.urls == [C.submissionsURL(C.northwick.cik), C.factsURL(C.northwick.cik)])
+    }
+
+    @Test("A filer stopped at the submissions reports no stage")
+    func noProgressForAFund() async throws {
+        let listing = CompanyListing(cik: 9_900_107, name: "OSTRAVA MINING TRUST", tickers: ["OSTV"], exchange: "CBOE")
+        let client = BuilderFakeClient([C.submissionsURL(9_900_107): .data(try RepoFiles.fixture("Data-submissions-fund.json"))])
+        let seen = BuilderStageLog()
+        await #expect(throws: BuildError.unsupportedFiler) {
+            try await Self.builder(client).numbers(for: listing, progress: { stage in seen.append(stage, urls: []) })
+        }
+        #expect(seen.reports.isEmpty)
     }
 
     // MARK: The filer's thrown cases

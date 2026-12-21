@@ -38,6 +38,14 @@ nonisolated struct SnapshotBuilder: SnapshotBuilding {
     /// - no `us-gaap` entry from the latest 10-K → `.numbersNotReady`.
     @concurrent
     func numbers(for listing: CompanyListing) async throws -> CompanySnapshot {
+        try await numbers(for: listing, progress: { _ in })
+    }
+
+    /// The same, telling `progress` `.readingNumbers` once the annual report is found, before the facts are fetched.
+    /// A filer that stops at the submissions (a fund, a foreign filer, no annual report) reports nothing.
+    @concurrent
+    func numbers(for listing: CompanyListing,
+                 progress: @escaping @Sendable (LoadStage) async -> Void) async throws -> CompanySnapshot {
         let submissions = try await fetch(SECEndpoints.submissions(cik: listing.cik))
         let profile = try parsed { try SubmissionsParser.parse(submissions) }
 
@@ -47,6 +55,7 @@ nonisolated struct SnapshotBuilder: SnapshotBuilding {
             throw BuildError.noAnnualReport
         }
 
+        await progress(.readingNumbers)
         let factsData = try await fetch(SECEndpoints.companyFacts(cik: listing.cik), notFound: .numbersNotReady)
         let facts = try parsed { try CompanyFactsParser.parse(factsData) }
 

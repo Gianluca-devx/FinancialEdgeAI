@@ -61,6 +61,33 @@ struct CoordinatorBuildTests {
         #expect(h.library.company(cik: cik) == SavedCompany(complete))
     }
 
+    @Test("\"Finding the annual report…\" stays while the submissions load, until the builder reports the report found")
+    func findingReportWhileSubmissionsLoad() async throws {
+        let h = await CoordinatorHarness.make()
+        let numbers = CoordinatorGate()
+        h.builder.hold(numbers: numbers)
+        let found = CoordinatorGate()
+        h.builder.hold(reportFound: found)
+        let business = CoordinatorGate()
+        h.builder.hold(business: business)
+
+        h.coordinator.open(listing: northvale)
+        await numbers.arrived()
+        #expect(h.coordinator.build(for: cik)?.stage == .findingReport,
+                "the numbers step has not found the report yet")
+
+        numbers.open()
+        await found.arrived()
+        #expect(h.coordinator.build(for: cik)?.stage == .readingNumbers, "the builder's report moves the line on")
+
+        found.open()
+        await business.arrived()
+        #expect(h.coordinator.build(for: cik)?.stage == .readingDescription)
+        business.open()
+        await h.finish(cik)
+        #expect(h.coordinator.build(for: cik)?.stage == .done)
+    }
+
     @Test("A new company whose Item 1 is not found is saved with both texts not found")
     func descriptionNotFound() async throws {
         let h = await CoordinatorHarness.make()

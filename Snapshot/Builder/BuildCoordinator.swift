@@ -227,10 +227,14 @@ final class BuildCoordinator {
     /// A new company: numbers, save, document, texts, save. Cancellation is checked before each save.
     private func buildNew(_ listing: CompanyListing, run: Int) async -> RefreshOutcome {
         let cik = listing.cik
-        update(cik, run: run) { $0.stage = .readingNumbers }
+        // "Finding the annual report…" (set by `start`) stays while the submissions load; the builder moves the line
+        // on once the report is found.
+        update(cik, run: run) { $0.stage = .findingReport }
         var snapshot: CompanySnapshot
         do {
-            snapshot = try await builder.numbers(for: listing)
+            snapshot = try await builder.numbers(for: listing, progress: { @MainActor [weak self] stage in
+                self?.update(cik, run: run) { $0.stage = stage }
+            })
             try Task.checkCancellation()
         } catch {
             return fail(cik, run: run, error)

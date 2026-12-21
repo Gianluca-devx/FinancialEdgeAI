@@ -177,6 +177,8 @@ nonisolated final class CoordinatorFakeBuilder: SnapshotBuilding {
         /// The same for the document step: it comes back even when its task was cancelled at the gate.
         var businessIgnoreCancellation = false
         var numbersGate: CoordinatorGate?
+        /// Holds the numbers step just after it reported `.readingNumbers`.
+        var reportFoundGate: CoordinatorGate?
         var businessGate: CoordinatorGate?
         var textsGate: CoordinatorGate?
         var numbersIndex = 0
@@ -203,10 +205,22 @@ nonisolated final class CoordinatorFakeBuilder: SnapshotBuilding {
     func scriptBusinessIgnoreCancellation() { state.withLock { $0.businessIgnoreCancellation = true } }
 
     func hold(numbers gate: CoordinatorGate?) { state.withLock { $0.numbersGate = gate } }
+    func hold(reportFound gate: CoordinatorGate?) { state.withLock { $0.reportFoundGate = gate } }
     func hold(business gate: CoordinatorGate?) { state.withLock { $0.businessGate = gate } }
     func hold(texts gate: CoordinatorGate?) { state.withLock { $0.textsGate = gate } }
 
     // MARK: SnapshotBuilding
+
+    /// As the real builder: the numbers gate stands for the submissions, so `.readingNumbers` is reported once it
+    /// opens (and only when the step succeeds, as a filer stopped at the submissions reports nothing).
+    func numbers(for listing: CompanyListing,
+                 progress: @escaping @Sendable (LoadStage) async -> Void) async throws -> CompanySnapshot {
+        let snapshot = try await numbers(for: listing)
+        await progress(.readingNumbers)
+        let found = state.withLock { $0.reportFoundGate }
+        await found?.pass()
+        return snapshot
+    }
 
     func numbers(for listing: CompanyListing) async throws -> CompanySnapshot {
         let (gate, result, ignoresCancellation) = state.withLock {

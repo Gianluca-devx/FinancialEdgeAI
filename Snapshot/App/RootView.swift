@@ -2,17 +2,94 @@
 //  RootView.swift
 //  Snapshot
 //
-//  Placeholder until wave C: welcome on first launch, then the Search and Saved tabs.
+//  The app's root (spec, UI and UX): Welcome on first launch, then two tabs, Search and Saved, each with its own
+//  NavigationStack. A tab's stack pushes a company's snapshot, its number detail and All numbers (`Route`).
 //
 
 import SwiftUI
 
 struct RootView: View {
+    /// The UserDefaults key of the Welcome flag: true once "Get started" was tapped.
+    nonisolated static let welcomeKey = "snapshot.welcomeSeen"
+
+    private let environment: AppEnvironment
+
+    @AppStorage private var welcomeSeen: Bool
+    @State private var tab: AppTab
+    @State private var searchPath: [Route] = []
+    @State private var savedPath: [Route] = []
+
+    init(environment: AppEnvironment, tab: AppTab = .search) {
+        self.environment = environment
+        _welcomeSeen = AppStorage(wrappedValue: false, Self.welcomeKey, store: environment.defaults)
+        _tab = State(initialValue: tab)
+    }
+
     var body: some View {
-        Text("Snapshot")
+        if welcomeSeen {
+            tabs
+        } else {
+            WelcomeView(onGetStarted: {
+                withAnimation { welcomeSeen = true }
+            })
+        }
+    }
+
+    private var tabs: some View {
+        TabView(selection: $tab) {
+            Tab(AppTab.search.title, systemImage: AppTab.search.systemImage, value: AppTab.search) {
+                NavigationStack(path: $searchPath) {
+                    SearchScreen(environment: environment, onOpen: { searchPath.append($0) })
+                        .navigationDestination(for: Route.self) { route in
+                            destination(route, open: { searchPath.append($0) })
+                        }
+                }
+            }
+            Tab(AppTab.saved.title, systemImage: AppTab.saved.systemImage, value: AppTab.saved) {
+                NavigationStack(path: $savedPath) {
+                    LibraryScreen(environment: environment, onOpen: { savedPath.append($0) },
+                                  onSearch: { tab = .search })
+                        .navigationDestination(for: Route.self) { route in
+                            destination(route, open: { savedPath.append($0) })
+                        }
+                }
+            }
+        }
+        .tint(Color(Theme.accent))
+    }
+
+    @ViewBuilder
+    private func destination(_ route: Route, open: @escaping (Route) -> Void) -> some View {
+        switch route {
+        case .snapshot(let cik, let listing):
+            SnapshotScreen(cik: cik, listing: listing, environment: environment, onOpen: open)
+        case .metric(let cik, let key):
+            MetricDetailScreen(cik: cik, key: key, environment: environment)
+        case .allNumbers(let cik):
+            AllNumbersScreen(cik: cik, environment: environment, onOpen: open)
+        }
     }
 }
 
-#Preview {
-    RootView()
+// MARK: - Previews
+
+#if DEBUG
+#Preview("Root · welcome") { RootView(environment: .preview(welcomeSeen: false)) }
+#Preview("Root · welcome · dark") {
+    RootView(environment: .preview(welcomeSeen: false)).preferredColorScheme(.dark)
 }
+#Preview("Root · welcome · AX5") {
+    RootView(environment: .preview(welcomeSeen: false)).environment(\.dynamicTypeSize, .accessibility5)
+}
+#Preview("Root · Search") { RootView(environment: .preview()) }
+#Preview("Root · Search · dark") { RootView(environment: .preview()).preferredColorScheme(.dark) }
+#Preview("Root · Search · AX5") {
+    RootView(environment: .preview()).environment(\.dynamicTypeSize, .accessibility5)
+}
+#Preview("Root · Saved") { RootView(environment: .preview(), tab: .saved) }
+#Preview("Root · Saved · dark") { RootView(environment: .preview(), tab: .saved).preferredColorScheme(.dark) }
+#Preview("Root · Saved · AX5") {
+    RootView(environment: .preview(), tab: .saved).environment(\.dynamicTypeSize, .accessibility5)
+}
+#Preview("Root · Saved · empty") { RootView(environment: .preview(saved: []), tab: .saved) }
+#endif

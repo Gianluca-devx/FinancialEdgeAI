@@ -1,0 +1,51 @@
+{
+  "cik": "0009900301",
+  "entityType": "operating",
+  "sic": "2836",
+  "sicDescription": "Biological Products, (No Diagnostic Substances)",
+  "ownerOrg": "03 Life Sciences",
+  "insiderTransactionForOwnerExists": 0,
+  "insiderTransactionForIssuerExists": 1,
+  "name": "Northwick Biolabs, Inc.",
+  "tickers": ["NWBL", "NWBLW"],
+  "exchanges": ["Nasdaq", null],
+  "ein": "000000301",
+  "lei": null,
+  "description": "",
+  "website": "",
+  "investorWebsite": "",
+  "category": "Accelerated filer",
+  "fiscalYearEnd": "1231",
+  "stateOfIncorporation": "DE",
+  "stateOfIncorporationDescription": "DE",
+  "addresses": {
+    "mailing": {"street1": "2 Example Lane", "street2": null, "city": "Northwick", "stateOrCountry": "MA", "zipCode": "00000",
+                "stateOrCountryDescription": "MA", "isForeignLocation": 0, "foreignStateTerritory": null, "country": null, "countryCode": null},
+    "business": {"street1": "2 Example Lane", "street2": null, "city": "Northwick", "stateOrCountry": "MA", "zipCode": "00000",
+                 "stateOrCountryDescription": "MA", "isForeignLocation": 0, "foreignStateTerritory": null, "country": null, "countryCode": null}
+  },
+  "phone": "000-000-0000",
+  "flags": "",
+  "formerNames": [],
+  "filings": {
+    "recent": {
+      "accessionNumber": ["0009900301-26-000008", "0009900301-26-000005", "0009900301-25-000027", "0009900301-25-000006"],
+      "filingDate": ["2026-03-02", "2026-02-26", "2025-11-06", "2025-02-27"],
+      "reportDate": ["2026-03-02", "2025-12-31", "2025-09-30", "2024-12-31"],
+      "acceptanceDateTime": ["2026-03-02T16:05:00.000Z", "2026-02-26T16:30:00.000Z", "2025-11-06T16:10:00.000Z", "2025-02-27T16:20:00.000Z"],
+      "act": ["34", "34", "34", "34"],
+      "form": ["8-K", "10-K", "10-Q", "10-K"],
+      "fileNumber": ["001-99301", "001-99301", "001-99301", "001-99301"],
+      "filmNumber": ["", "", "", ""],
+      "items": ["2.02,9.01", "", "", ""],
+      "core_type": ["8-K", "10-K", "10-Q", "10-K"],
+      "size": [210000, 7400000, 3100000, 7100000],
+      "isXBRL": [0, 1, 1, 1],
+      "isInlineXBRL": [0, 1, 1, 1],
+      "isXBRLNumeric": [0, 1, 1, 1],
+      "primaryDocument": ["nwbl-8k_20260302.htm", "nwbl-20251231.htm", "nwbl-20250930.htm", "nwbl-20241231.htm"],
+      "primaryDocDescription": ["8-K", "10-K", "10-Q", "10-K"]
+    },
+    "files": []
+  }
+}

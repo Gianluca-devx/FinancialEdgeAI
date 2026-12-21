@@ -83,6 +83,9 @@ final class SnapshotModel {
         return nil
     }
 
+    /// The number of saved companies, for the offline edge state's line "Your N saved companies still work offline."
+    var savedCount: Int { library.companies.count }
+
     /// "All numbers", grouped Income, Cash flow, Balance sheet, Ratios; empty before the numbers are ready.
     var allNumbers: [MetricGroupDisplay] {
         snapshot.map(SnapshotPresenter.allNumbers(for:)) ?? []

@@ -141,7 +141,8 @@ final class BuildCoordinator {
         library.didDelete(cik: cik)
     }
 
-    /// Cancels the company's build, if any. The snapshot in memory stays on screen; nothing more is published or saved.
+    /// Cancels the company's build, if any. The snapshot in memory stays on screen, and nothing more is published or
+    /// saved; a file write already in flight finishes, and `Library` follows it. `delete(cik:)` cancels this way.
     func cancel(cik: Int) {
         guard let run = running.removeValue(forKey: cik) else { return }
         run.task.cancel()
@@ -240,6 +241,8 @@ final class BuildCoordinator {
             $0.stage = .readingDescription
         }
         await save(snapshot)
+        // A build cancelled while its numbers were saved reads no document.
+        guard !Task.isCancelled else { return .failed }
 
         do {
             snapshot.businessText = try await builder.businessText(for: snapshot)
@@ -358,8 +361,9 @@ final class BuildCoordinator {
 
     // MARK: - Helpers
 
-    /// Saves the snapshot, then tells `Library`, unless the build was cancelled while the file was written: the delete
-    /// that cancelled it removes the file once this build has stopped, and the list must not show it again.
+    /// Saves the snapshot, then tells `Library`, which mirrors the files. The one exception is a company being deleted
+    /// while its file was written: the delete removes the file once this build has stopped, so the list must not show
+    /// it again meanwhile. Returns false when nothing was saved, or the file is about to be deleted.
     @discardableResult
     private func save(_ snapshot: CompanySnapshot) async -> Bool {
         do {
@@ -368,7 +372,7 @@ final class BuildCoordinator {
             logger.error("Couldn't save \(snapshot.cik): \(String(describing: error), privacy: .public)")
             return false
         }
-        guard !Task.isCancelled else { return false }
+        guard !deleting.contains(snapshot.cik) else { return false }
         library.didSave(snapshot)
         return true
     }

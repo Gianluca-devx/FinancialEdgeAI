@@ -176,6 +176,28 @@ struct CoordinatorBuildTests {
         #expect(h.coordinator.build(for: cik)?.error == nil)
     }
 
+    @Test("A cancel while the numbers are being saved reads no document; the list follows the file written")
+    func cancelDuringFirstSave() async throws {
+        let h = await CoordinatorHarness.make()
+        let saving = CoordinatorGate(releasesOnCancel: false)
+        await h.store.hold(save: 1, at: saving)
+        h.coordinator.open(listing: northvale)
+        await saving.arrived()
+
+        let task = try #require(h.coordinator.task(for: cik))
+        h.coordinator.cancel(cik: cik)
+        saving.open()
+        _ = await task.value
+
+        #expect(h.builder.businessCalls == 0, "the cancellation check after the first save")
+        #expect(h.builder.textsCalls == 0)
+        #expect(await h.store.saves.count == 1)
+        let saved = try #require(await h.store.load(cik: cik))
+        #expect(saved.texts == .pending)
+        #expect(h.library.contains(cik: cik), "the file exists, so the list shows it (no delete is running)")
+        #expect(h.coordinator.build(for: cik)?.error == nil)
+    }
+
     @Test("A network failure on the document step keeps the saved numbers and leaves the texts nil")
     func documentFailureOnNewCompany() async throws {
         let h = await CoordinatorHarness.make()
@@ -669,6 +691,28 @@ struct CoordinatorBuildTests {
         #expect(await h.store.bytes(cik: cik) == before)
         #expect(h.coordinator.build(for: cik)?.error == nil, "the saved copy stays, with no edge state")
         #expect(h.coordinator.build(for: cik)?.snapshot == saved)
+    }
+
+    @Test("A delete during a refresh saves nothing, even when its texts come back complete")
+    func deleteDuringRefresh() async throws {
+        let saved = Samples.snapshot(businessText: Samples.business, texts: Samples.written)
+        let h = await CoordinatorHarness.make(saved: [saved])
+        h.builder.script(numbers: [.success(Samples.snapshot(metrics: Samples.refreshedMetrics()))])
+        // A writer that finished anyway: complete texts, which the coordinator must still not save.
+        h.builder.script(textsOnCancel: Samples.rewritten)
+        let texts = CoordinatorGate()
+        h.builder.hold(texts: texts)
+
+        let refreshing = Task { await h.coordinator.refresh(cik: cik) }
+        await texts.arrived()
+        await h.coordinator.delete(cik: cik)
+
+        #expect(await refreshing.value == .failed)
+        #expect(await h.store.saves.isEmpty, "the cancellation check before the refresh's save")
+        #expect(await h.store.bytes(cik: cik) == nil)
+        #expect(await h.store.deletes == [cik])
+        #expect(!h.library.contains(cik: cik))
+        #expect(h.coordinator.task(for: cik) == nil)
     }
 
     @Test("An offline refresh ends at once, leaves the file unchanged and returns offline")

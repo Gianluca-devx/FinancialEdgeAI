@@ -117,6 +117,21 @@ struct ViewModelSnapshotTests {
         #expect(offline.message.hasPrefix("Northvale Instruments isn't on this iPhone yet."))
     }
 
+    @Test("The offline edge state's saved count follows the saved companies")
+    func savedCountOffline() async throws {
+        let h = await CoordinatorHarness.make(saved: [Samples.snapshot(Samples.quillon),
+                                                      Samples.snapshot(Samples.larkspur)], online: false)
+        let model = h.snapshotModel(northvale)
+        model.appear()
+        await h.finish(cik)
+        #expect(model.edgeState == Copy.Edge.offline(companyName: "Northvale Instruments"))
+        #expect(model.savedCount == 2)
+        #expect(Copy.Offline.savedCompaniesStillWork(count: model.savedCount)
+                == "Your 2 saved companies still work offline.")
+        await h.coordinator.delete(cik: Samples.quillon.cik)
+        #expect(model.savedCount == 1)
+    }
+
     @Test("Offline and saved shows the saved copy")
     func offlineSaved() async throws {
         let saved = Samples.snapshot(businessText: Samples.business, texts: Samples.written)

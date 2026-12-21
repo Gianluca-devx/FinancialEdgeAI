@@ -103,6 +103,12 @@ final class SearchModel {
         }
     }
 
+    /// The listing of a result row, by its CIK (the row a view reports as tapped). Nil for a recent row: a saved company
+    /// opens by its CIK.
+    func listing(cik: Int) -> CompanyListing? {
+        listings.first { $0.cik == cik }
+    }
+
     /// The recently saved companies, under an empty query only.
     var recentRows: [RecentRow] {
         guard isQueryEmpty else { return [] }

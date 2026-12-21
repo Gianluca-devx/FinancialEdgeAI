@@ -183,6 +183,19 @@ struct ViewModelSearchTests {
         #expect(model.results[0].display.savedMark == nil)
     }
 
+    @Test("A tapped result's listing is found by its CIK; a company not in the results has none")
+    func listingByCIK() async {
+        let setup = await make()
+        let model = setup.model
+        await model.start()
+        model.query = "north"
+        await model.searchFinished()
+        #expect(model.listing(cik: Samples.northwick.cik) == Samples.northwick)
+        #expect(model.listing(cik: Samples.quillon.cik) == nil)
+        model.query = ""
+        #expect(model.listing(cik: Samples.northwick.cik) == nil)
+    }
+
     @Test("An empty query shows the hint and the recently saved companies, newest first")
     func recentRows() async throws {
         let older = Samples.snapshot(Samples.northvale, savedAt: Samples.earlier)

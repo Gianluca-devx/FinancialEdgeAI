@@ -346,7 +346,8 @@ final class BuildCoordinator {
             $0.snapshot = snapshot
             $0.stage = .writingSummary
         }
-        let written = await builder.texts(from: snapshot.businessText, writer: writer)
+        // Apple's model writes only the texts replaced: completing one text costs one call.
+        let written = await builder.texts(from: snapshot.businessText, writer: writer, sections: sections)
 
         // The cancellation check before the second save: a cancelled build saves nothing and shows nothing more, so
         // its texts stay nil, never `failed`.

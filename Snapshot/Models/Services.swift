@@ -89,9 +89,19 @@ nonisolated protocol SnapshotBuilding: Sendable {
     func businessText(for snapshot: CompanySnapshot) async throws -> BusinessText?
     /// The two texts, by spec D5.
     func texts(from business: BusinessText?, writer: any SectionWriter) async -> CompanyTexts
+    /// The same, with Apple's model asked for `sections` only; the texts not asked for may be nil. Completing one text
+    /// of a saved copy uses it, so the other is not written and thrown away.
+    func texts(from business: BusinessText?, writer: any SectionWriter,
+               sections: Set<SectionLength.Section>) async -> CompanyTexts
 }
 
 extension SnapshotBuilding {
+    /// A builder with no per-section step writes both texts.
+    func texts(from business: BusinessText?, writer: any SectionWriter,
+               sections: Set<SectionLength.Section>) async -> CompanyTexts {
+        await texts(from: business, writer: writer)
+    }
+
     /// A builder with no finer steps reports `.readingNumbers` at once.
     func numbers(for listing: CompanyListing,
                  progress: @escaping @Sendable (LoadStage) async -> Void) async throws -> CompanySnapshot {

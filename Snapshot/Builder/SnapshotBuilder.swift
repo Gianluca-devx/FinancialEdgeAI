@@ -98,6 +98,13 @@ nonisolated struct SnapshotBuilder: SnapshotBuilding {
         await SectionsComposer.compose(business: business, writer: writer)
     }
 
+    /// The texts of `sections` only, by spec D5 (`SectionsComposer`): Apple's model is asked for no other.
+    @concurrent
+    func texts(from business: BusinessText?, writer: any SectionWriter,
+               sections: Set<SectionLength.Section>) async -> CompanyTexts {
+        await SectionsComposer.compose(business: business, writer: writer, sections: sections)
+    }
+
     // MARK: - Errors
 
     /// One SEC request. A cancellation is rethrown as it is; `SECError.notFound` becomes `notFound` when one is given;

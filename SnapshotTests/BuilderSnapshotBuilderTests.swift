@@ -922,6 +922,15 @@ struct BuilderTextsTests {
         #expect(writer.calls.isEmpty)
     }
 
+    @Test("texts(from:writer:sections:) asks Apple's model for those sections only, through the protocol")
+    func sections() async {
+        let writer = BuilderProbeWriter(answers: [.overview: Self.overviewAnswer, .business: Self.businessAnswer])
+        let builder: any SnapshotBuilding = Self.builder
+        let texts = await builder.texts(from: Self.business, writer: writer, sections: [.business])
+        #expect(writer.calls.map(\.section) == [.business])
+        #expect(texts == CompanyTexts(overview: nil, business: .written(Self.businessAnswer, shortened: false)))
+    }
+
     @Test("A writer error gives failed, as the composer stores it")
     func writerError() async {
         let writer = BuilderProbeWriter(answers: [.overview: Self.overviewAnswer])

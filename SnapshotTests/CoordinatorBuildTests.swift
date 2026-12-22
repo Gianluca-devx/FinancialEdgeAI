@@ -741,6 +741,26 @@ struct CoordinatorBuildTests {
         #expect(stored.texts == CompanyTexts(overview: Samples.written.overview,
                                              business: Samples.rewritten.business))
         #expect(stored.savedAt == savedAt)
+        #expect(h.builder.textsSections == [[.business]], "Apple's model writes the failed text only")
+    }
+
+    @Test("Completing a copy asks Apple's model for the texts it replaces only; a new company asks for both")
+    func completionWritesOnlyMissingTexts() async throws {
+        let texts = CompanyTexts(overview: .openingLines("Northvale Instruments designs sensors."),
+                                 business: Samples.written.business)
+        let saved = Samples.snapshot(businessText: Samples.business, texts: texts)
+        let h = await CoordinatorHarness.make(saved: [saved])
+        h.builder.script(texts: [Samples.rewritten])
+        h.coordinator.open(cik: cik)
+        await h.finish(cik)
+        #expect(h.builder.textsSections == [[.overview]])
+        #expect(await h.store.load(cik: cik)?.texts == CompanyTexts(overview: Samples.rewritten.overview,
+                                                                    business: Samples.written.business))
+
+        h.builder.script(texts: [nil])
+        h.coordinator.open(listing: Samples.quillon)
+        await h.finish(Samples.quillon.cik)
+        #expect(h.builder.textsSections.last == [.overview, .business])
     }
 
     // MARK: - Refresh

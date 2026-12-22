@@ -163,6 +163,8 @@ nonisolated final class CoordinatorFakeBuilder: SnapshotBuilding {
 
     private struct State {
         var calls: [Call] = []
+        /// The sections asked for, per texts call.
+        var textsSections: [Set<SectionLength.Section>] = []
         /// Consumed in order; the last one repeats. Nil: the company's made-up snapshot with nil texts.
         var numbers: [Result<CompanySnapshot, any Error>?] = [nil]
         var business: [Result<BusinessText?, any Error>] = [.success(CoordinatorSamples.business)]
@@ -193,6 +195,7 @@ nonisolated final class CoordinatorFakeBuilder: SnapshotBuilding {
     // MARK: Script
 
     var calls: [Call] { state.withLock { $0.calls } }
+    var textsSections: [Set<SectionLength.Section>] { state.withLock { $0.textsSections } }
     var numbersCalls: Int { calls.filter { if case .numbers = $0 { true } else { false } }.count }
     var businessCalls: Int { calls.filter { if case .businessText = $0 { true } else { false } }.count }
     var textsCalls: Int { calls.filter { if case .texts = $0 { true } else { false } }.count }
@@ -254,9 +257,17 @@ nonisolated final class CoordinatorFakeBuilder: SnapshotBuilding {
     }
 
     func texts(from business: BusinessText?, writer: any SectionWriter) async -> CompanyTexts {
+        await texts(from: business, writer: writer, sections: Set(SectionLength.Section.allCases))
+    }
+
+    /// Records the sections asked for; the scripted or default texts come back whole, as a builder that ignored the
+    /// sections would give them.
+    func texts(from business: BusinessText?, writer: any SectionWriter,
+               sections: Set<SectionLength.Section>) async -> CompanyTexts {
         let availability = writer.availability
         let (gate, scripted, onCancel) = state.withLock { state -> (CoordinatorGate?, CompanyTexts?, CompanyTexts) in
             state.calls.append(.texts(availability))
+            state.textsSections.append(sections)
             let scripted = state.texts[min(state.textsIndex, state.texts.count - 1)]
             state.textsIndex += 1
             return (state.textsGate, scripted, state.textsOnCancel)

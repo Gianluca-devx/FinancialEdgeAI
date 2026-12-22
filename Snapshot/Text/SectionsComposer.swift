@@ -23,6 +23,14 @@ nonisolated enum SectionsComposer {
     private static let logger = Logger(subsystem: "GianlucaPascarella.Dev.Snapshot", category: "SectionsComposer")
 
     static func compose(business: BusinessText?, writer: any SectionWriter) async -> CompanyTexts {
+        await compose(business: business, writer: writer, sections: Set(SectionLength.Section.allCases))
+    }
+
+    /// The same, with Apple's model asked for `sections` only (in the order overview, business): completing one text of
+    /// a saved copy costs one call. The texts not asked for are nil. With no business text, or no Apple Intelligence,
+    /// no call is made and both texts are given, as above.
+    static func compose(business: BusinessText?, writer: any SectionWriter,
+                        sections: Set<SectionLength.Section>) async -> CompanyTexts {
         guard let business else {
             return CompanyTexts(overview: .descriptionNotFound, business: .descriptionNotFound)
         }
@@ -31,9 +39,10 @@ nonisolated enum SectionsComposer {
             return CompanyTexts(overview: overview, business: .waitingForAppleIntelligence)
         }
         var texts = CompanyTexts.pending
-        guard let overview = await write(.overview, from: business.text, writer: writer) else { return texts }
-        texts.overview = overview
-        texts.business = await write(.business, from: business.text, writer: writer)
+        for section in SectionLength.Section.allCases where sections.contains(section) {
+            guard let text = await write(section, from: business.text, writer: writer) else { return texts }
+            texts[section] = text
+        }
         return texts
     }
 

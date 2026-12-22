@@ -89,6 +89,26 @@ struct TextSectionsComposerTests {
                                  Writer.Call(section: .business, text: Self.business.text)])
     }
 
+    @Test("Sections asked for: only those are written, the others stay nil", arguments: SectionLength.Section.allCases)
+    func oneSection(section: SectionLength.Section) async {
+        let writer = Self.answers()
+        let texts = await SectionsComposer.compose(business: Self.business, writer: writer, sections: [section])
+        #expect(writer.calls == [Writer.Call(section: section, text: Self.business.text)])
+        #expect(texts.overview == (section == .overview ? .written(Self.overviewAnswer, shortened: false) : nil))
+        #expect(texts.business == (section == .business ? .written(Self.businessAnswer, shortened: false) : nil))
+    }
+
+    @Test("Both sections asked for give what compose(business:writer:) gives, and no section asks nothing")
+    func sectionsSameAsWhole() async {
+        let whole = await SectionsComposer.compose(business: Self.business, writer: Self.answers())
+        let both = await SectionsComposer.compose(business: Self.business, writer: Self.answers(),
+                                                  sections: [.business, .overview])
+        #expect(both == whole)
+        let writer = Self.answers()
+        #expect(await SectionsComposer.compose(business: Self.business, writer: writer, sections: []) == .pending)
+        #expect(writer.calls.isEmpty)
+    }
+
     @Test("A written answer is stored trimmed")
     func trimmed() async {
         let writer = Self.answers(overview: "\n  " + Self.overviewAnswer + "  \n")

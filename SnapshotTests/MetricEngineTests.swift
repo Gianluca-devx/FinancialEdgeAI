@@ -842,7 +842,8 @@ struct MetricEngineTotalDebtTests {
     }
 }
 
-/// Amendment 1: the combined total with leases, the four new long-term alternatives, and a zero that moves on.
+/// Amendment 1: the combined total with leases, the new long-term alternatives, and a zero that moves on. Amendment 2:
+/// `NotesPayable` is not one of them.
 @Suite("MetricEngine: total debt, Amendment 1")
 struct MetricEngineTotalDebtAmendmentTests {
     private typealias Debt = MetricCatalog.TotalDebt
@@ -857,11 +858,11 @@ struct MetricEngineTotalDebtAmendmentTests {
     static let ordered: [(tags: [String], value: Double)] = [
         ([Debt.combined], 910), ([Debt.combinedWithLeases], 880), ([Debt.longTermDebt], 700),
         ([Debt.noncurrent, Debt.currentPortion], 640), ([Debt.withLeasesIncludingCurrent], 620),
-        ([Debt.withLeases, Debt.withLeasesCurrent], 590), ([Debt.notesPayable], 450), ([Debt.homeLoanBankAdvances], 400),
+        ([Debt.withLeases, Debt.withLeasesCurrent], 590), ([Debt.homeLoanBankAdvances], 400),
     ]
 
     @Test("The branches are tried in the amended order: each one wins once the ones before it are gone",
-          arguments: 0..<8)
+          arguments: 0..<7)
     func amendedOrder(first: Int) {
         let result = Self.debt { facts in
             for branch in Self.ordered.dropFirst(first) {
@@ -879,7 +880,7 @@ struct MetricEngineTotalDebtAmendmentTests {
     }
 
     @Test("Each new alternative is read on its own, with short-term borrowings added to a long-term part",
-          arguments: [Debt.combinedWithLeases, Debt.withLeasesIncludingCurrent, Debt.withLeases, Debt.notesPayable,
+          arguments: [Debt.combinedWithLeases, Debt.withLeasesIncludingCurrent, Debt.withLeases,
                       Debt.homeLoanBankAdvances])
     func newAlternativeAlone(tag: String) {
         let result = Self.debt { facts in
@@ -892,6 +893,26 @@ struct MetricEngineTotalDebtAmendmentTests {
         #expect(result.source?.tags == (combined ? [tag] : [tag, Debt.shortTermBorrowings]))
         #expect(result.source?.accession == a.accession)
         #expect(result.history.map(\.value) == [520, combined ? 560 : 600])
+    }
+
+    @Test("NotesPayable is not read (Amendment 2): alone it leaves total debt and debt to equity missing, both years")
+    func notesPayableNotRead() {
+        var facts = FactsBuilder()
+        facts.history("NotesPayable", [2024: 520, 2025: 560], instant: true)
+        facts.history("StockholdersEquity", [2024: 2_000, 2025: 2_100], instant: true)
+        let debt = Northvale.metric(.totalDebt, facts)
+        #expect(debt.current == nil)
+        #expect(debt.previous == nil)
+        #expect(debt.missing == .notInFiling)
+        #expect(debt.history.isEmpty)
+        let ratio = Northvale.metric(.debtToEquity, facts)
+        #expect(ratio.current == nil)
+        #expect(ratio.missing == .inputMissing([.totalDebt]))
+
+        // Beside a tag that is read, it is neither added nor preferred.
+        facts.history(Debt.homeLoanBankAdvances, [2024: 90, 2025: 110], instant: true)
+        #expect(Northvale.metric(.totalDebt, facts).current == 110)
+        #expect(Northvale.metric(.totalDebt, facts).previous == 90)
     }
 
     @Test("LongTermDebtAndCapitalLeaseObligations plus its current part when present")
@@ -923,10 +944,10 @@ struct MetricEngineTotalDebtAmendmentTests {
         let result = Self.debt { facts in
             facts.add(Debt.longTermDebt, a.instant("2025-12-31", 0))
             facts.add(Debt.noncurrent, a.instant("2025-12-31", 0))
-            facts.add(Debt.notesPayable, a.instant("2025-12-31", 420))
+            facts.add(Debt.homeLoanBankAdvances, a.instant("2025-12-31", 420))
         }
         #expect(result.current == 420)
-        #expect(result.source?.tags == [Debt.notesPayable])
+        #expect(result.source?.tags == [Debt.homeLoanBankAdvances])
     }
 
     @Test("A two-tag alternative counts by its sum: a zero anchor with a current part is not a zero")
@@ -934,7 +955,7 @@ struct MetricEngineTotalDebtAmendmentTests {
         let result = Self.debt { facts in
             facts.add(Debt.noncurrent, a.instant("2025-12-31", 0))
             facts.add(Debt.currentPortion, a.instant("2025-12-31", 75))
-            facts.add(Debt.notesPayable, a.instant("2025-12-31", 420))
+            facts.add(Debt.homeLoanBankAdvances, a.instant("2025-12-31", 420))
         }
         #expect(result.current == 75)
         #expect(result.source?.tags == [Debt.noncurrent, Debt.currentPortion])
@@ -944,7 +965,7 @@ struct MetricEngineTotalDebtAmendmentTests {
     func allZero() {
         let zero = Self.debt { facts in
             facts.add(Debt.longTermDebt, a.instant("2025-12-31", 0))
-            facts.add(Debt.notesPayable, a.instant("2025-12-31", 0))
+            facts.add(Debt.homeLoanBankAdvances, a.instant("2025-12-31", 0))
         }
         #expect(zero.current == 0)
         #expect(zero.missing == nil)
@@ -952,11 +973,11 @@ struct MetricEngineTotalDebtAmendmentTests {
 
         // Short-term borrowings are still added to a zero long-term part.
         let shortOnly = Self.debt { facts in
-            facts.add(Debt.notesPayable, a.instant("2025-12-31", 0))
+            facts.add(Debt.homeLoanBankAdvances, a.instant("2025-12-31", 0))
             facts.add(Debt.shortTermBorrowings, a.instant("2025-12-31", 90))
         }
         #expect(shortOnly.current == 90)
-        #expect(shortOnly.source?.tags == [Debt.notesPayable, Debt.shortTermBorrowings])
+        #expect(shortOnly.source?.tags == [Debt.homeLoanBankAdvances, Debt.shortTermBorrowings])
     }
 
     @Test("A zero long-term part plus short-term borrowings still moves on: the zero is in the long-term part")
@@ -971,7 +992,7 @@ struct MetricEngineTotalDebtAmendmentTests {
     }
 
     @Test("Rule 3 reads the new alternatives too: one only in another currency gives otherCurrency",
-          arguments: [Debt.combinedWithLeases, Debt.withLeasesIncludingCurrent, Debt.withLeases, Debt.notesPayable,
+          arguments: [Debt.combinedWithLeases, Debt.withLeasesIncludingCurrent, Debt.withLeases,
                       Debt.homeLoanBankAdvances])
     func newAlternativeOtherCurrency(tag: String) {
         let result = Self.debt { facts in
@@ -995,7 +1016,7 @@ struct MetricEngineTotalDebtAmendmentTests {
     func priorYearOrder() {
         // The current value's alternative has a value for 2024: it wins over an earlier alternative.
         let kept = Self.debt { facts in
-            facts.add(Debt.notesPayable, a.instant("2025-12-31", 600), a.instant("2024-12-31", 550))
+            facts.add(Debt.withLeasesIncludingCurrent, a.instant("2025-12-31", 600), a.instant("2024-12-31", 550))
             facts.add(Debt.longTermDebt, b.instant("2024-12-31", 250))
         }
         #expect(kept.previous == 550)
@@ -1003,7 +1024,7 @@ struct MetricEngineTotalDebtAmendmentTests {
 
         // Its 2024 value is zero: the order starts again from the top, and LongTermDebt wins over the advances.
         let movedOn = Self.debt { facts in
-            facts.add(Debt.notesPayable, a.instant("2025-12-31", 600), a.instant("2024-12-31", 0))
+            facts.add(Debt.withLeasesIncludingCurrent, a.instant("2025-12-31", 600), a.instant("2024-12-31", 0))
             facts.add(Debt.longTermDebt, a.instant("2024-12-31", 250))
             facts.add(Debt.homeLoanBankAdvances, a.instant("2024-12-31", 330))
         }
@@ -1103,16 +1124,16 @@ struct MetricEngineChainsTests {
         for key in MetricKey.allCases {
             #expect(MetricCatalog.chain(for: key) == (Self.table[key] ?? []), "\(key)")
         }
-        // Amendment 1: the combined totals, then the long-term alternatives, in this order.
+        // Amendments 1 and 2: the combined totals, then the long-term alternatives, in this order.
         #expect(MetricCatalog.TotalDebt.branches == [
             ["DebtLongtermAndShorttermCombinedAmount"], ["DebtAndCapitalLeaseObligations"],
             ["LongTermDebt"], ["LongTermDebtNoncurrent", "LongTermDebtCurrent"],
             ["LongTermDebtAndCapitalLeaseObligationsIncludingCurrentMaturities"],
             ["LongTermDebtAndCapitalLeaseObligations", "LongTermDebtAndCapitalLeaseObligationsCurrent"],
-            ["NotesPayable"], ["FederalHomeLoanBankAdvancesLongTerm"],
+            ["FederalHomeLoanBankAdvancesLongTerm"],
         ])
-        #expect((0..<8).map { MetricCatalog.TotalDebt.isCombined(branch: $0) }
-                == [true, true, false, false, false, false, false, false])
+        #expect((0..<7).map { MetricCatalog.TotalDebt.isCombined(branch: $0) }
+                == [true, true, false, false, false, false, false])
         #expect(MetricCatalog.TotalDebt.shortTermBorrowings == "ShortTermBorrowings")
         #expect(MetricCatalog.TotalDebt.commercialPaper == "CommercialPaper")
         #expect(MetricCatalog.epsKind(of: "EarningsPerShareDiluted") == .diluted)

@@ -77,7 +77,7 @@ nonisolated enum MetricCatalog {
         }
     }
 
-    /// The composite total debt of spec D4, as Amendment 1 builds it.
+    /// The composite total debt of spec D4, as Amendments 1 and 2 build it.
     nonisolated enum TotalDebt {
         static let combined = "DebtLongtermAndShorttermCombinedAmount"
         static let combinedWithLeases = "DebtAndCapitalLeaseObligations"
@@ -87,7 +87,6 @@ nonisolated enum MetricCatalog {
         static let withLeasesIncludingCurrent = "LongTermDebtAndCapitalLeaseObligationsIncludingCurrentMaturities"
         static let withLeases = "LongTermDebtAndCapitalLeaseObligations"
         static let withLeasesCurrent = "LongTermDebtAndCapitalLeaseObligationsCurrent"
-        static let notesPayable = "NotesPayable"
         static let homeLoanBankAdvances = "FederalHomeLoanBankAdvancesLongTerm"
         static let shortTermBorrowings = "ShortTermBorrowings"
         static let commercialPaper = "CommercialPaper"
@@ -98,10 +97,11 @@ nonisolated enum MetricCatalog {
         /// Step 2, the long-term part's alternatives, tried in order. A branch of two tags is the first plus the second
         /// when present; the first is its anchor (accession, dates, and the tag that must have a value). An alternative
         /// whose value is zero moves on to the next; the long-term part is zero only when every alternative that has a
-        /// value is zero.
+        /// value is zero. `NotesPayable` is left out on purpose (Amendment 2): it can be one part of the debt, with the rest
+        /// under a tag that company facts do not carry.
         static let longTermBranches: [[String]] = [[longTermDebt], [noncurrent, currentPortion],
                                                    [withLeasesIncludingCurrent], [withLeases, withLeasesCurrent],
-                                                   [notesPayable], [homeLoanBankAdvances]]
+                                                   [homeLoanBankAdvances]]
 
         /// Every branch, in the order of D4: the combined totals, then the long-term alternatives.
         static let branches: [[String]] = combinedBranches + longTermBranches
@@ -117,7 +117,7 @@ nonisolated enum MetricCatalog {
             DebtLongtermAndShorttermCombinedAmount, else DebtAndCapitalLeaseObligations, when present. Otherwise the \
             long-term part: the first of LongTermDebt; LongTermDebtNoncurrent plus LongTermDebtCurrent when present; \
             LongTermDebtAndCapitalLeaseObligationsIncludingCurrentMaturities; LongTermDebtAndCapitalLeaseObligations \
-            plus LongTermDebtAndCapitalLeaseObligationsCurrent when present; NotesPayable; \
+            plus LongTermDebtAndCapitalLeaseObligationsCurrent when present; \
             FederalHomeLoanBankAdvancesLongTerm, that is not zero (zero only when all that have a value are zero); \
             plus ShortTermBorrowings when present, plus CommercialPaper only when ShortTermBorrowings has no value for \
             the period or is smaller. Missing when no long-term tag has a value.

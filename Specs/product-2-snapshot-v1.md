@@ -921,3 +921,28 @@ in the git-ignored `RealSet/snapshot-live/`.
 
 **Tests and checks:** each change gets a test and a tamper patch, recorded with the others. The live check is run again
 on the same draw, and the number check on the same 7 filers, after the fixes.
+
+## Amendment 2 (2026-12-22): `NotesPayable` leaves the total-debt chain
+
+**What was seen first.** This amendment was written after the second number check, on the same 7 filers: 129 values, of
+which 110 matched and 2 differed. Both came from one filer. Its previous-year total debt was read from `NotesPayable`, a
+tag that Amendment 1 had added because of this same filer's current year. In the previous year the filer also had
+convertible notes under its own, company-specific tag. The SEC's company facts keep only the standard tags, so the app
+could not see them, and it showed about one sixth of the debt. Debt to equity inherited the error.
+
+**The decision (the user, 2026-12-22):** remove the tag. The other two options were to keep it with a note, and to keep it
+for the current year only. The app shows exact numbers, and a missing number with its reason is better than a wrong one.
+
+**The change:** in Amendment 1's change 1, step 2, the alternative `NotesPayable` is removed. The others keep their order:
+`LongTermDebt`; `LongTermDebtNoncurrent` (+ `LongTermDebtCurrent`);
+`LongTermDebtAndCapitalLeaseObligationsIncludingCurrentMaturities`; `LongTermDebtAndCapitalLeaseObligations` (+ `…Current`);
+`FederalHomeLoanBankAdvancesLongTerm`. Nothing else changes.
+
+**What it costs:** a filer that reports its debt only under `NotesPayable` shows total debt as missing, for every year,
+even where the value would have been right. Of the 11 built filers, 1 is affected.
+
+**The known limit that stays:** a debt line under a company-specific tag is invisible to the app whichever standard tag it
+reads. This amendment removes the one case found, not the general risk.
+
+**Tests and checks:** a test that the tag is not read, and a tamper patch that puts it back. The live check is run again on
+the same draw, and that filer's total debt and debt to equity are checked again.

@@ -1,0 +1,107 @@
+{
+  "businessText" : {
+    "foundBy" : "heading",
+    "text" : "Northvale Instruments designs and sells precision sensors for factories.",
+    "truncated" : false,
+    "words" : 9
+  },
+  "cik" : 9900001,
+  "exchange" : "Nasdaq",
+  "filing" : {
+    "accession" : "0009900001-26-000004",
+    "filingDate" : 1771891200,
+    "form" : "10-K",
+    "isXBRL" : true,
+    "primaryDocument" : "nvli-20251231.htm",
+    "reportDate" : 1767139200
+  },
+  "fiscalYear" : 2025,
+  "industry" : "Instruments for Measuring and Testing",
+  "metrics" : [
+    {
+      "current" : 4210000000,
+      "historyBroken" : false,
+      "history" : [
+        { "fiscalYear" : 2024, "periodEnd" : 1735603200, "value" : 3860000000 },
+        { "fiscalYear" : 2025, "periodEnd" : 1767139200, "value" : 4210000000 }
+      ],
+      "includesRestrictedCash" : false,
+      "isBasicEPS" : false,
+      "isComputed" : false,
+      "key" : "revenue",
+      "previous" : 3860000000,
+      "source" : {
+        "accession" : "0009900001-26-000004",
+        "filed" : 1771891200,
+        "form" : "10-K",
+        "periodEnd" : 1767139200,
+        "periodStart" : 1735689600,
+        "tags" : [ "Revenues" ]
+      }
+    },
+    {
+      "current" : -0.42,
+      "historyBroken" : true,
+      "history" : [
+        { "fiscalYear" : 2025, "periodEnd" : 1767139200, "value" : -0.42 }
+      ],
+      "includesRestrictedCash" : false,
+      "isBasicEPS" : true,
+      "isComputed" : false,
+      "key" : "epsDiluted",
+      "previousMissing" : { "notInFiling" : {} },
+      "source" : {
+        "accession" : "0009900001-26-000004",
+        "filed" : 1771891200,
+        "form" : "10-K",
+        "periodEnd" : 1767139200,
+        "periodStart" : 1735689600,
+        "tags" : [ "EarningsPerShareBasic" ]
+      }
+    },
+    {
+      "historyBroken" : false,
+      "history" : [],
+      "includesRestrictedCash" : false,
+      "isBasicEPS" : false,
+      "isComputed" : false,
+      "key" : "capitalSpending",
+      "missing" : { "otherCurrency" : { "_0" : "CAD" } }
+    },
+    {
+      "historyBroken" : false,
+      "history" : [],
+      "includesRestrictedCash" : false,
+      "isBasicEPS" : false,
+      "isComputed" : true,
+      "key" : "freeCashFlow",
+      "missing" : { "inputMissing" : { "_0" : [ "capitalSpending" ] } }
+    },
+    {
+      "historyBroken" : false,
+      "history" : [],
+      "includesRestrictedCash" : false,
+      "isBasicEPS" : false,
+      "isComputed" : true,
+      "key" : "debtToEquity",
+      "missing" : { "negativeEquity" : {} }
+    },
+    {
+      "historyBroken" : false,
+      "history" : [],
+      "includesRestrictedCash" : false,
+      "isBasicEPS" : false,
+      "isComputed" : true,
+      "key" : "interestCoverage",
+      "missing" : { "divisorZero" : { "_0" : "interestExpense" } }
+    }
+  ],
+  "name" : "Northvale Instruments, Inc.",
+  "savedAt" : 1797400000,
+  "schemaVersion" : 1,
+  "texts" : {
+    "business" : { "notStated" : {} },
+    "overview" : { "written" : { "_0" : "Northvale Instruments makes precision sensors for factories.", "shortened" : true } }
+  },
+  "tickers" : [ "NVLI" ]
+}

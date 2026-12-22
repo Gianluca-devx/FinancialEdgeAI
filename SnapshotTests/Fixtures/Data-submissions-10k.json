@@ -1,0 +1,51 @@
+{
+  "cik": "0009900101",
+  "entityType": "operating",
+  "sic": "3829",
+  "sicDescription": "Measuring & Controlling Devices, NEC",
+  "ownerOrg": "08 Industrial Applications and Services",
+  "insiderTransactionForOwnerExists": 0,
+  "insiderTransactionForIssuerExists": 1,
+  "name": "Northvale Instruments, Inc.",
+  "tickers": ["NVLI", "NVLIW"],
+  "exchanges": ["Nasdaq", null],
+  "ein": "000000101",
+  "lei": null,
+  "description": "",
+  "website": "",
+  "investorWebsite": "",
+  "category": "Large accelerated filer",
+  "fiscalYearEnd": "1231",
+  "stateOfIncorporation": "DE",
+  "stateOfIncorporationDescription": "DE",
+  "addresses": {
+    "mailing": {"street1": "1 Example Way", "street2": null, "city": "Northvale", "stateOrCountry": "CA", "zipCode": "00000",
+                "stateOrCountryDescription": "CA", "isForeignLocation": 0, "foreignStateTerritory": null, "country": null, "countryCode": null},
+    "business": {"street1": "1 Example Way", "street2": null, "city": "Northvale", "stateOrCountry": "CA", "zipCode": "00000",
+                 "stateOrCountryDescription": "CA", "isForeignLocation": 0, "foreignStateTerritory": null, "country": null, "countryCode": null}
+  },
+  "phone": "000-000-0000",
+  "flags": "",
+  "formerNames": [{"name": "Northvale Sensors Inc", "from": "2001-01-01T00:00:00.000Z", "to": "2012-06-30T00:00:00.000Z"}],
+  "filings": {
+    "recent": {
+      "accessionNumber": ["0009900101-26-000009", "0009900101-26-000007", "0009900101-26-000004", "0009900101-25-000031", "0009900101-25-000020", "0009900101-25-000004"],
+      "filingDate": ["2026-03-10", "2026-03-03", "2026-02-24", "2025-11-05", "2025-08-14", "2025-02-25"],
+      "reportDate": ["", "2025-12-31", "2025-12-31", "2025-09-30", "", "2024-12-31"],
+      "acceptanceDateTime": ["2026-03-10T16:05:12.000Z", "2026-03-03T17:30:00.000Z", "2026-02-24T16:15:41.000Z", "2025-11-05T16:02:10.000Z", "2025-08-14T18:00:00.000Z", "2025-02-25T16:20:33.000Z"],
+      "act": ["34", "34", "34", "34", "", "34"],
+      "form": ["8-K", "10-K/A", "10-K", "10-Q", "4", "10-K"],
+      "fileNumber": ["000-99001", "000-99001", "000-99001", "000-99001", "", "000-99001"],
+      "filmNumber": ["", "", "", "", "", ""],
+      "items": ["2.02,9.01", "", "", "", "", ""],
+      "core_type": ["8-K", "10-K/A", "10-K", "10-Q", "4", "10-K"],
+      "size": [250000, 900000, 9000000, 4000000, 5000, 8800000],
+      "isXBRL": [0, 1, 1, 1, 0, 1],
+      "isInlineXBRL": [0, 1, 1, 1, 0, 1],
+      "isXBRLNumeric": [0, 1, 1, 1, 0, 1],
+      "primaryDocument": ["nvli-8k_20260310.htm", "nvli-20251231a.htm", "nvli-20251231.htm", "nvli-20250930.htm", "xslF345X05/form4.xml", "nvli-20241231.htm"],
+      "primaryDocDescription": ["8-K", "10-K/A", "10-K", "10-Q", "FORM 4", "10-K"]
+    },
+    "files": [{"name": "CIK0009900101-submissions-001.json", "filingCount": 812, "filingFrom": "2001-03-01", "filingTo": "2015-02-26"}]
+  }
+}

@@ -49,3 +49,17 @@ nonisolated enum AppTab: Hashable, Sendable, CaseIterable {
         }
     }
 }
+
+/// The tab on screen and each tab's NavigationStack.
+nonisolated struct RootNavigation: Equatable, Sendable {
+    var tab: AppTab
+    var searchPath: [Route] = []
+    var savedPath: [Route] = []
+
+    /// The Saved empty state's "Search for a company": the Search tab at its search field, not at a screen still
+    /// pushed there (a filer that could not be shown, or a company deleted meanwhile).
+    mutating func showSearch() {
+        searchPath = []
+        tab = .search
+    }
+}

@@ -15,15 +15,13 @@ struct RootView: View {
     private let environment: AppEnvironment
 
     @AppStorage private var welcomeSeen: Bool
-    @State private var tab: AppTab
+    @State private var navigation: RootNavigation
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-    @State private var searchPath: [Route] = []
-    @State private var savedPath: [Route] = []
 
     init(environment: AppEnvironment, tab: AppTab = .search) {
         self.environment = environment
         _welcomeSeen = AppStorage(wrappedValue: false, Self.welcomeKey, store: environment.defaults)
-        _tab = State(initialValue: tab)
+        _navigation = State(initialValue: RootNavigation(tab: tab))
     }
 
     var body: some View {
@@ -37,12 +35,12 @@ struct RootView: View {
     }
 
     private var tabs: some View {
-        TabView(selection: $tab) {
+        TabView(selection: $navigation.tab) {
             Tab(AppTab.search.title, systemImage: AppTab.search.systemImage, value: AppTab.search) {
-                NavigationStack(path: $searchPath) {
-                    SearchScreen(environment: environment, onOpen: { searchPath.append($0) })
+                NavigationStack(path: $navigation.searchPath) {
+                    SearchScreen(environment: environment, onOpen: { navigation.searchPath.append($0) })
                         .navigationDestination(for: Route.self) { route in
-                            destination(route, open: { searchPath.append($0) })
+                            destination(route, open: { navigation.searchPath.append($0) })
                         }
                 }
                 // A tab's content is hosted apart from the TabView: a text size set above RootView (a cap, or the
@@ -50,11 +48,11 @@ struct RootView: View {
                 .environment(\.dynamicTypeSize, dynamicTypeSize)
             }
             Tab(AppTab.saved.title, systemImage: AppTab.saved.systemImage, value: AppTab.saved) {
-                NavigationStack(path: $savedPath) {
-                    LibraryScreen(environment: environment, onOpen: { savedPath.append($0) },
-                                  onSearch: { tab = .search })
+                NavigationStack(path: $navigation.savedPath) {
+                    LibraryScreen(environment: environment, onOpen: { navigation.savedPath.append($0) },
+                                  onSearch: { navigation.showSearch() })
                         .navigationDestination(for: Route.self) { route in
-                            destination(route, open: { savedPath.append($0) })
+                            destination(route, open: { navigation.savedPath.append($0) })
                         }
                 }
                 .environment(\.dynamicTypeSize, dynamicTypeSize)

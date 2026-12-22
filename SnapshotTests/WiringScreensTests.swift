@@ -51,6 +51,18 @@ struct WiringRouteTests {
         #expect(Route.searchRow(cik: 9_900_102, listing: Self.listing) == .snapshot(cik: 9_900_102, listing: nil))
     }
 
+    @Test("Saved's \"Search for a company\" lands on the search field, whatever Search still showed; Saved keeps its stack")
+    func showSearch() {
+        let pushed = Route.snapshot(cik: 9_900_150, listing: nil)
+        var navigation = RootNavigation(tab: .saved)
+        navigation.searchPath = [pushed, .metric(cik: 9_900_150, key: .revenue)]
+        navigation.savedPath = [.allNumbers(cik: 9_900_151)]
+        navigation.showSearch()
+        #expect(navigation.tab == .search)
+        #expect(navigation.searchPath.isEmpty)
+        #expect(navigation.savedPath == [.allNumbers(cik: 9_900_151)])
+    }
+
     @Test("The two tabs: Search then Saved, titled from Copy, with symbols that exist")
     func tabs() {
         #expect(AppTab.allCases == [.search, .saved])

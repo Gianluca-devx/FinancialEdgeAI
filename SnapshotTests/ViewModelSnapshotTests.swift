@@ -500,4 +500,56 @@ struct ViewModelSnapshotTests {
         }
         #expect(model.detail(for: .revenue)?.subtitle == "Northvale Instruments · fiscal year 2025")
     }
+
+    // MARK: - VoiceOver
+
+    typealias Phase = SnapshotModel.ScreenPhase
+    typealias Cue = SnapshotModel.ScreenCue
+
+    @Test("VoiceOver: a failure, the snapshot arriving and each new stage are spoken; nothing else is")
+    func screenCues() throws {
+        let blocked = Copy.Edge.state(for: .network(.blocked), companyName: "Northvale Instruments")
+        let finding = try #require(Copy.SnapshotScreen.stage(.findingReport))
+        let reading = try #require(Copy.SnapshotScreen.stage(.readingNumbers))
+        let describing = try #require(Copy.SnapshotScreen.stage(.readingDescription))
+        let loading = Phase(edgeState: nil, hasSnapshot: false, stageText: finding)
+        let failed = Phase(edgeState: blocked, hasSnapshot: false, stageText: nil)
+
+        #expect(Cue.cue(from: loading, to: failed) ==
+                .announcement("The SEC is busy. The SEC is limiting requests right now. Try again in a minute."))
+        #expect(Cue.cue(from: failed, to: failed) == nil, "the same edge state is not spoken again")
+        #expect(Cue.cue(from: failed, to: loading) == .announcement(finding), "Retry")
+        #expect(Cue.cue(from: loading, to: Phase(edgeState: nil, hasSnapshot: false, stageText: reading)) ==
+                .announcement(reading))
+        #expect(Cue.cue(from: Phase(edgeState: nil, hasSnapshot: false, stageText: reading),
+                        to: Phase(edgeState: nil, hasSnapshot: true, stageText: describing)) == .screenChanged,
+                "the snapshot replaces the loading screen; its stage line is read from the top")
+        #expect(Cue.cue(from: Phase(edgeState: nil, hasSnapshot: true, stageText: describing),
+                        to: Phase(edgeState: nil, hasSnapshot: true, stageText: nil)) == nil, "done: the cards show")
+        #expect(Cue.cue(from: Phase(edgeState: nil, hasSnapshot: true, stageText: nil),
+                        to: Phase(edgeState: nil, hasSnapshot: true, stageText: describing)) ==
+                .announcement(describing), "a completion or a refresh starts")
+        #expect(Cue.cue(from: loading, to: loading) == nil)
+    }
+
+    @Test("VoiceOver: a build that fails while VoiceOver waits on the stage line is spoken with its edge state")
+    func failureSpoken() async throws {
+        let h = await CoordinatorHarness.make()
+        h.builder.script(numbers: [.failure(BuildError.network(.http(500)))])
+        let model = h.snapshotModel(northvale)
+        model.appear()
+        let waiting = model.screenPhase
+        await h.finish(cik)
+        let edge = try #require(model.edgeState)
+        #expect(Cue.cue(from: waiting, to: model.screenPhase) == .announcement("\(edge.title). \(edge.message)"))
+    }
+
+    @Test("VoiceOver: the snapshot screen posts the cue of each change of its phase")
+    func screenPostsCues() throws {
+        let lines = try ViewsContrastTests.codeLines("Snapshot/Views/SnapshotScreen.swift").map(\.text)
+        #expect(lines.contains { $0.contains(".onChange(of: model.screenPhase)") })
+        #expect(lines.contains { $0.contains("Self.post(SnapshotModel.ScreenCue.cue(from: old, to: new))") })
+        #expect(lines.contains { $0.contains("AccessibilityNotification.ScreenChanged(") && $0.contains(".post()") })
+        #expect(lines.contains { $0.contains("AccessibilityNotification.Announcement(text).post()") })
+    }
 }

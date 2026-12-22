@@ -182,3 +182,41 @@ final class SnapshotModel {
         }
     }
 }
+
+// MARK: - VoiceOver
+
+extension SnapshotModel {
+    /// What the snapshot screen shows, as far as VoiceOver needs to know: the screen swaps the loading screen, an edge
+    /// state and the snapshot in place, and its stage line changes its words without a new element, so none of these
+    /// changes is spoken unless the screen posts it.
+    nonisolated struct ScreenPhase: Equatable, Sendable {
+        var edgeState: Copy.EdgeState?
+        var hasSnapshot: Bool
+        var stageText: String?
+    }
+
+    /// What VoiceOver is told when the screen's phase changes.
+    nonisolated enum ScreenCue: Equatable, Sendable {
+        /// The snapshot replaced the loading screen: VoiceOver reads the new screen from its top (the stage line, when
+        /// the texts are still being written, then the company's name).
+        case screenChanged
+        /// A line to speak: an edge state's title and message (a build that failed ends the wait), or a new stage.
+        case announcement(String)
+
+        /// The cue for a change from `old` to `new`, or nil when nothing new is on screen. An edge state wins over the
+        /// rest, then the snapshot arriving, then a stage line with new words. Only the screen's own copy is spoken.
+        static func cue(from old: ScreenPhase, to new: ScreenPhase) -> ScreenCue? {
+            if let edge = new.edgeState, edge != old.edgeState {
+                return .announcement("\(edge.title). \(edge.message)")
+            }
+            if new.hasSnapshot && !old.hasSnapshot { return .screenChanged }
+            if let stage = new.stageText, stage != old.stageText { return .announcement(stage) }
+            return nil
+        }
+    }
+
+    /// The phase on screen now, which the view watches to post its VoiceOver cue.
+    var screenPhase: ScreenPhase {
+        ScreenPhase(edgeState: edgeState, hasSnapshot: snapshot != nil, stageText: stageText)
+    }
+}

@@ -42,6 +42,10 @@ struct SnapshotScreen: View {
                 // Online again: a company that couldn't be opened offline is built now.
                 if isOnline { model.appear() }
             }
+            .onChange(of: model.screenPhase) { old, new in
+                // VoiceOver hears what changes in place: a build that failed, the snapshot arriving, each new stage.
+                Self.post(SnapshotModel.ScreenCue.cue(from: old, to: new))
+            }
             .task(id: model.waitsForAppleIntelligence) {
                 // Apple Intelligence may become available while the screen shows: its texts are then written.
                 guard model.waitsForAppleIntelligence else { return }
@@ -72,6 +76,15 @@ struct SnapshotScreen: View {
     private var refresh: SnapshotContentView.Refresh? {
         guard model.canRefresh else { return nil }
         return { await model.refresh() }
+    }
+
+    /// Posts the VoiceOver cue of a change of the screen's phase.
+    static func post(_ cue: SnapshotModel.ScreenCue?) {
+        switch cue {
+        case .screenChanged: AccessibilityNotification.ScreenChanged(nil).post()
+        case .announcement(let text): AccessibilityNotification.Announcement(text).post()
+        case nil: break
+        }
     }
 
     /// Retry builds again; OK goes back.

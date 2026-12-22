@@ -24,7 +24,7 @@ struct CoordinatorBuildTests {
 
     // MARK: - A new company
 
-    @Test("A new company saves the numbers before the texts, then the texts")
+    @Test("A new company saves the numbers before the texts, then the business text, then the texts")
     func newCompanySavesNumbersFirst() async throws {
         let h = await CoordinatorHarness.make()
         let texts = CoordinatorGate()
@@ -34,12 +34,17 @@ struct CoordinatorBuildTests {
         await texts.arrived()
 
         let first = await h.store.saves
-        try #require(first.count == 1)
+        try #require(first.count == 2)
         let numbers = first[0].snapshot
         #expect(numbers.metrics == PresentationSamples.metrics)
         #expect(numbers.texts == .pending)
         #expect(numbers.businessText == nil)
         #expect(numbers.savedAt == savedAt, "savedAt is rounded down to whole seconds")
+        // D5 rule 9: the located text is stored before Apple's model writes, with the texts still nil.
+        let located = first[1].snapshot
+        #expect(located.businessText == Samples.business)
+        #expect(located.texts == .pending)
+        #expect(located.metrics == PresentationSamples.metrics)
         #expect(h.library.contains(cik: cik))
         let shown = try #require(h.coordinator.build(for: cik))
         #expect(shown.snapshot?.metrics == PresentationSamples.metrics, "the numbers show before the texts")
@@ -50,8 +55,8 @@ struct CoordinatorBuildTests {
         await h.finish(cik)
 
         let saves = await h.store.saves
-        try #require(saves.count == 2)
-        let complete = saves[1].snapshot
+        try #require(saves.count == 3)
+        let complete = saves[2].snapshot
         #expect(complete.texts == Samples.written)
         #expect(complete.businessText == Samples.business)
         #expect(complete.metrics == PresentationSamples.metrics)
@@ -121,7 +126,7 @@ struct CoordinatorBuildTests {
         await h.finish(cik)
 
         let saves = await h.store.saves
-        #expect(saves.count == 2)
+        #expect(saves.count == 3)
         #expect(saves.last?.snapshot.texts == Samples.written)
         #expect(h.builder.textsCalls == 1)
     }
@@ -151,7 +156,7 @@ struct CoordinatorBuildTests {
         #expect(h.builder.numbersCalls == 1)
         #expect(h.builder.businessCalls == 1)
         #expect(h.builder.textsCalls == 1)
-        #expect(await h.store.saves.count == 2)
+        #expect(await h.store.saves.count == 3)
     }
 
     @Test("Two companies build side by side")
@@ -178,9 +183,10 @@ struct CoordinatorBuildTests {
         h.coordinator.cancel(cik: cik)
         _ = await task.value
 
-        #expect(await h.store.saves.count == 1, "only the numbers are saved")
+        #expect(await h.store.saves.count == 2, "only the numbers and the business text are saved")
         let saved = try #require(await h.store.load(cik: cik))
         #expect(saved.texts == .pending)
+        #expect(saved.businessText == Samples.business)
         let build = try #require(h.coordinator.build(for: cik))
         #expect(build.snapshot?.texts == .pending)
         #expect(!build.isRunning)
@@ -252,6 +258,53 @@ struct CoordinatorBuildTests {
         #expect(h.builder.numbersCalls == 1)
     }
 
+    @Test("A new company interrupted during the texts keeps its business text, and the next launch writes them offline")
+    func interruptedDuringTextsCompletesOffline() async throws {
+        let h = await CoordinatorHarness.make()
+        let texts = CoordinatorGate(releasesOnCancel: false)
+        h.builder.hold(texts: texts)
+        h.coordinator.open(listing: northvale)
+        await texts.arrived()
+
+        // The app ends here, while Apple's model writes (swiped away, or ended in the background): what is on disk.
+        let stored = try #require(await h.store.load(cik: cik))
+        #expect(stored.businessText == Samples.business, "D5 rule 9: the located text is stored before the texts")
+        #expect(stored.texts == .pending)
+
+        // The next launch, offline: the texts are written from the stored text, with no network.
+        h.builder.hold(texts: nil)
+        h.connectivity.isOnline = false
+        let next = await h.relaunched()
+        let model = next.snapshotModel(cik: cik)
+        model.appear()
+        await next.finish(cik)
+        #expect(h.builder.businessCalls == 1, "the document is not read again")
+        #expect(h.builder.textsCalls == 2)
+        #expect(await h.store.load(cik: cik)?.texts == Samples.written)
+        #expect(model.display?.overview.kind == .text)
+        texts.open()
+    }
+
+    @Test("Completing a copy with no business text stores the text read before writing the texts")
+    func completionStoresBusinessTextFirst() async throws {
+        let saved = Samples.snapshot(businessText: nil, texts: .pending)
+        let h = await CoordinatorHarness.make(saved: [saved])
+        let texts = CoordinatorGate()
+        h.builder.hold(texts: texts)
+        h.coordinator.open(cik: cik)
+        await texts.arrived()
+
+        let stored = try #require(await h.store.load(cik: cik))
+        #expect(stored.businessText == Samples.business)
+        #expect(stored.texts == .pending)
+        #expect(stored.savedAt == saved.savedAt, "the copy's date is kept until its texts change")
+
+        texts.open()
+        await h.finish(cik)
+        #expect(await h.store.load(cik: cik)?.texts == Samples.written)
+        #expect(await h.store.saves.count == 2)
+    }
+
     // MARK: Errors
 
     nonisolated static let thrown: [(any Error, BuildError)] = [
@@ -320,7 +373,7 @@ struct CoordinatorBuildTests {
         _ = await task.value
 
         #expect(await h.store.bytes(cik: cik) == nil)
-        #expect(await h.store.saves.count == 1, "no save after the delete")
+        #expect(await h.store.saves.count == 2, "the numbers and the business text; no save after the delete")
         #expect(await h.store.deletes == [cik])
         #expect(!h.library.contains(cik: cik))
         #expect(h.coordinator.task(for: cik) == nil)
@@ -333,7 +386,8 @@ struct CoordinatorBuildTests {
     func deleteDuringSecondSave() async throws {
         let h = await CoordinatorHarness.make()
         let saving = CoordinatorGate(releasesOnCancel: false)
-        await h.store.hold(save: 2, at: saving)
+        // The numbers, the business text, then the texts.
+        await h.store.hold(save: 3, at: saving)
         h.coordinator.open(listing: northvale)
         await saving.arrived()
 
@@ -344,7 +398,7 @@ struct CoordinatorBuildTests {
         await deleting.value
         _ = await task.value
 
-        #expect(await h.store.saves.count == 2, "the save in flight finished first")
+        #expect(await h.store.saves.count == 3, "the save in flight finished first")
         #expect(await h.store.bytes(cik: cik) == nil, "then the delete removed the file")
         #expect(!h.library.contains(cik: cik))
     }
@@ -376,7 +430,8 @@ struct CoordinatorBuildTests {
     func noBuildDuringDelete() async throws {
         let h = await CoordinatorHarness.make()
         let saving = CoordinatorGate(releasesOnCancel: false)
-        await h.store.hold(save: 2, at: saving)
+        // The numbers, the business text, then the texts.
+        await h.store.hold(save: 3, at: saving)
         h.coordinator.open(listing: northvale)
         await saving.arrived()
         let task = try #require(h.coordinator.task(for: cik))
@@ -396,7 +451,7 @@ struct CoordinatorBuildTests {
         _ = await task.value
 
         #expect(await h.store.bytes(cik: cik) == nil)
-        #expect(await h.store.saves.count == 2, "the numbers, then the texts in flight; nothing after")
+        #expect(await h.store.saves.count == 3, "the numbers, the business text, then the texts in flight; nothing after")
         #expect(h.builder.numbersCalls == 1)
         #expect(!h.library.contains(cik: cik))
 
@@ -626,7 +681,7 @@ struct CoordinatorBuildTests {
         h.snapshotModel(cik: cik).appear()
         await h.finish(cik)
         #expect(h.builder.textsCalls == 1, "not again in the launch where they failed")
-        #expect(await h.store.saves.count == 2)
+        #expect(await h.store.saves.count == 3)
 
         let next = await h.relaunched()
         next.coordinator.open(cik: cik)

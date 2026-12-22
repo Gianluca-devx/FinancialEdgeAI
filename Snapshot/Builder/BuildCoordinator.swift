@@ -224,7 +224,7 @@ final class BuildCoordinator {
         return await buildNew(listing, run: run)
     }
 
-    /// A new company: numbers, save, document, texts, save. Cancellation is checked before each save.
+    /// A new company: numbers, save, document, save, texts, save. Cancellation is checked before each save.
     private func buildNew(_ listing: CompanyListing, run: Int) async -> RefreshOutcome {
         let cik = listing.cik
         // "Finding the annual report…" (set by `start`) stays while the submissions load; the builder moves the line
@@ -257,6 +257,7 @@ final class BuildCoordinator {
             // while online runs the document step again. No edge state: the numbers are on screen.
             return documentFailed(cik, error)
         }
+        guard await saveBusinessText(snapshot) else { return .failed }
         return await writeTexts(into: snapshot, replacing: [.overview, .business], run: run)
     }
 
@@ -290,7 +291,20 @@ final class BuildCoordinator {
         } catch {
             return documentFailed(cik, error)
         }
+        guard await saveBusinessText(snapshot) else { return .failed }
         return await writeTexts(into: snapshot, replacing: Set(sections), run: run)
+    }
+
+    /// D5 rule 9: the located text is stored with the company before Apple's model writes the texts, so a build
+    /// interrupted during the texts (the app swiped away or ended in the background) completes them later with no
+    /// network. Nothing is saved when the build was cancelled (a delete); false then. A copy with no business text
+    /// (Item 1 not found) is not saved here: its texts follow at once, with no model call.
+    private func saveBusinessText(_ snapshot: CompanySnapshot) async -> Bool {
+        guard !Task.isCancelled else { return false }
+        guard snapshot.businessText != nil else { return true }
+        await save(snapshot)
+        // A build cancelled while the file was written starts no model call.
+        return !Task.isCancelled
     }
 
     /// Whether a stored text is written again when a saved copy is opened.

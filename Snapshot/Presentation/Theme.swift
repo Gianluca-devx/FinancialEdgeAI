@@ -182,6 +182,11 @@ nonisolated enum Theme {
         Pair(name: "worse text on its pill", foreground: worseText, background: worseBackground, minimum: textMinimum),
         Pair(name: "neutral text on its pill", foreground: neutralText, background: neutralBackground,
              minimum: textMinimum),
+        // Every secondary line of the screens (captions, hints, messages, subtitles, list headers): the system
+        // `.secondary` style is under 4.5:1 in light mode, so the views draw them in `neutralText`.
+        Pair(name: "neutral text on the screen", foreground: neutralText, background: groupedBackground,
+             minimum: textMinimum),
+        Pair(name: "neutral text on a card", foreground: neutralText, background: cardBackground, minimum: textMinimum),
         Pair(name: "accent text on a card", foreground: accent, background: cardBackground, minimum: textMinimum),
         Pair(name: "accent text on the screen", foreground: accent, background: groupedBackground, minimum: textMinimum),
         Pair(name: "accent text on its tint", foreground: accent, background: accentTint, minimum: textMinimum),

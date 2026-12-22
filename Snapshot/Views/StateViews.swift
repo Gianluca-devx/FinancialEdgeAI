@@ -92,7 +92,7 @@ struct EdgeStateView: View {
         VStack(spacing: 0) {
             Image(systemName: systemImage)
                 .font(.title)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color(Theme.neutralText))
                 .accessibilityHidden(true)
             Text(state.title)
                 .font(.title3.weight(.semibold))
@@ -101,7 +101,7 @@ struct EdgeStateView: View {
                 .accessibilityAddTraits(.isHeader)
             Text(state.message)
                 .font(.subheadline)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color(Theme.neutralText))
                 .multilineTextAlignment(.center)
                 .padding(.top, 8)
             if let actionTitle, let onAction {
@@ -118,7 +118,7 @@ struct EdgeStateView: View {
             if let footnote {
                 Text(footnote)
                     .font(.footnote)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color(Theme.neutralText))
                     .multilineTextAlignment(.center)
                     .padding(.top, 10)
             }
@@ -183,7 +183,7 @@ struct ListStateView: View {
                 icon
             }
             .font(.subheadline)
-            .foregroundStyle(.secondary)
+            .foregroundStyle(Color(Theme.neutralText))
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(message)
 
@@ -229,7 +229,7 @@ struct ListStateView: View {
         if let name = Self.systemImage(for: state) {
             Image(systemName: name)
         } else {
-            ProgressView().tint(Color.secondary)
+            ProgressView().tint(Color(Theme.neutralText))
         }
     }
 }
@@ -253,10 +253,10 @@ struct LoadingStageView: View {
                 .multilineTextAlignment(alignment == .center ? .center : .leading)
         } icon: {
             ProgressView()
-                .tint(Color.secondary)
+                .tint(Color(Theme.neutralText))
         }
         .font(.subheadline)
-        .foregroundStyle(.secondary)
+        .foregroundStyle(Color(Theme.neutralText))
         .frame(maxWidth: .infinity, alignment: Alignment(horizontal: alignment, vertical: .center))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(text)

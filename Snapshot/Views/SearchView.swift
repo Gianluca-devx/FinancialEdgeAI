@@ -87,7 +87,7 @@ struct SearchContentView: View {
                 plainRow {
                     Text(caption)
                         .font(.footnote)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color(Theme.neutralText))
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
@@ -103,7 +103,9 @@ struct SearchContentView: View {
                         rowButton(row)
                     }
                 } header: {
+                    // The canvas's secondary colour, which keeps 4.5:1 (the system header grey does not).
                     Text(Copy.Search.savedHeading)
+                        .foregroundStyle(Color(Theme.neutralText))
                 }
             }
             if parts.showsNoResults {
@@ -115,7 +117,9 @@ struct SearchContentView: View {
                         rowButton(row)
                     }
                 } header: {
+                    // The canvas's secondary colour, which keeps 4.5:1 (the system header grey does not).
                     Text(Copy.Search.resultsHeading)
+                        .foregroundStyle(Color(Theme.neutralText))
                 }
             }
         }
@@ -137,7 +141,7 @@ struct SearchContentView: View {
         plainRow {
             Text(text)
                 .font(.subheadline)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color(Theme.neutralText))
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
@@ -164,7 +168,7 @@ struct SearchContentView: View {
                     if let subtitle = row.display.subtitle {
                         Text(subtitle)
                             .font(.footnote)
-                            .foregroundStyle(Color.secondary)
+                            .foregroundStyle(Color(Theme.neutralText))
                     }
                     if dynamicTypeSize.isAccessibilitySize, let mark = row.display.savedMark {
                         SavedMarkView(text: mark)

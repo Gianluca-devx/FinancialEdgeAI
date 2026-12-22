@@ -70,7 +70,7 @@ struct WelcomeView: View {
                 .accessibilityAddTraits(.isHeader)
             Text(Copy.Welcome.subtitle)
                 .font(.body)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color(Theme.neutralText))
                 .padding(.top, 12)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -105,7 +105,7 @@ struct WelcomeView: View {
                     .font(.callout.weight(.semibold))
                 Text(feature.detail)
                     .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color(Theme.neutralText))
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
@@ -120,7 +120,7 @@ struct WelcomeView: View {
         return layout {
             Image(systemName: Self.appleIntelligenceSymbol)
                 .font(.body)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color(Theme.neutralText))
                 .accessibilityHidden(true)
             Text(Copy.Welcome.appleIntelligence)
                 .font(.subheadline)

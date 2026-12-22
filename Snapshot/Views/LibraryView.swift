@@ -47,7 +47,7 @@ struct LibraryContentView: View {
             Section {
                 Text(Copy.Saved.summary(count: rows.count))
                     .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color(Theme.neutralText))
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .listRowBackground(Color.clear)
                     .listRowInsets(EdgeInsets(top: 0, leading: 4, bottom: 0, trailing: 4))
@@ -64,7 +64,9 @@ struct LibraryContentView: View {
                         }
                 }
             } header: {
+                // The canvas's secondary colour, which keeps 4.5:1 (the system header grey does not).
                 Text(Copy.Search.resultsHeading)
+                    .foregroundStyle(Color(Theme.neutralText))
             }
         }
         .listStyle(.insetGrouped)
@@ -84,7 +86,7 @@ struct LibraryContentView: View {
                         .foregroundStyle(Color.primary)
                     Text(row.display.subtitle)
                         .font(.footnote)
-                        .foregroundStyle(Color.secondary)
+                        .foregroundStyle(Color(Theme.neutralText))
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 Image(systemName: "chevron.right")
@@ -107,6 +109,7 @@ struct LibraryContentView: View {
                 Label(Copy.Saved.emptyTitle, systemImage: "bookmark")
             } description: {
                 Text(Copy.Saved.emptyMessage)
+                    .foregroundStyle(Color(Theme.neutralText))
             } actions: {
                 Button(action: onSearch) {
                     Label(Copy.Saved.emptyAction, systemImage: "magnifyingglass")

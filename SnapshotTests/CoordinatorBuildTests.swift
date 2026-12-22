@@ -785,6 +785,40 @@ struct CoordinatorBuildTests {
         #expect(h.builder.calls == [.numbers(cik), .businessText(cik), .texts(.available)])
     }
 
+    @Test("A refresh takes the ticker and exchange of the new submissions, so a change of either shows")
+    func refreshTakesNewListing() async throws {
+        let saved = Samples.snapshot(businessText: Samples.business, texts: Samples.written)
+        let h = await CoordinatorHarness.make(saved: [saved])
+        h.builder.scriptListingRule()
+        let moved = CompanyListing(cik: cik, name: northvale.name, tickers: ["NVLX"], exchange: "NYSE")
+        h.builder.script(numbers: [.success(Samples.snapshot(moved, metrics: Samples.refreshedMetrics()))])
+        h.coordinator.open(cik: cik)
+        await h.finish(cik)
+
+        #expect(await h.coordinator.refresh(cik: cik) == .updated)
+        let stored = try #require(await h.store.load(cik: cik))
+        #expect(stored.tickers == ["NVLX"])
+        #expect(stored.exchange == "NYSE")
+        #expect(h.library.company(cik: cik)?.tickers == ["NVLX"])
+        #expect(h.coordinator.build(for: cik)?.snapshot?.exchange == "NYSE")
+        #expect(h.builder.numbersListings.last?.name == northvale.name)
+    }
+
+    @Test("A refresh keeps the saved ticker and exchange when the new submissions give none")
+    func refreshKeepsListingWhenNone() async throws {
+        let saved = Samples.snapshot(businessText: Samples.business, texts: Samples.written)
+        let h = await CoordinatorHarness.make(saved: [saved])
+        h.builder.scriptListingRule()
+        let bare = CompanyListing(cik: cik, name: northvale.name, tickers: [], exchange: nil)
+        h.builder.script(numbers: [.success(Samples.snapshot(bare, metrics: Samples.refreshedMetrics()))])
+
+        #expect(await h.coordinator.refresh(cik: cik) == .updated)
+        let stored = try #require(await h.store.load(cik: cik))
+        #expect(stored.tickers == saved.tickers)
+        #expect(stored.exchange == saved.exchange)
+        #expect(stored.metrics == Samples.refreshedMetrics())
+    }
+
     @Test("A refresh whose document fails leaves the file byte-identical (CompanyStore on disk)")
     func refreshDocumentFailsOnDisk() async throws {
         try await StoreFixtures.withTemporaryFolder { folder in

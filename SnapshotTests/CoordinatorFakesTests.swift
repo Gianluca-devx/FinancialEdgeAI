@@ -173,6 +173,11 @@ nonisolated final class CoordinatorFakeBuilder: SnapshotBuilding {
         /// What `texts` returns when its task was cancelled at the gate. `failed` by default: an adversarial writer
         /// that surfaces the interruption as errors, which the coordinator must never save or show.
         var textsOnCancel = CoordinatorSamples.failed
+        /// The listings the numbers were asked for.
+        var numbersListings: [CompanyListing] = []
+        /// A scripted snapshot stands for the submissions: its tickers and exchange are used only where the listing
+        /// has none, as SnapshotBuilder does.
+        var appliesListingRule = false
         /// The numbers come back even when their task was cancelled at the gate (a step that finished anyway), so only
         /// the coordinator's own cancellation check stands between them and a save.
         var numbersIgnoreCancellation = false
@@ -196,6 +201,7 @@ nonisolated final class CoordinatorFakeBuilder: SnapshotBuilding {
 
     var calls: [Call] { state.withLock { $0.calls } }
     var textsSections: [Set<SectionLength.Section>] { state.withLock { $0.textsSections } }
+    var numbersListings: [CompanyListing] { state.withLock { $0.numbersListings } }
     var numbersCalls: Int { calls.filter { if case .numbers = $0 { true } else { false } }.count }
     var businessCalls: Int { calls.filter { if case .businessText = $0 { true } else { false } }.count }
     var textsCalls: Int { calls.filter { if case .texts = $0 { true } else { false } }.count }
@@ -205,6 +211,7 @@ nonisolated final class CoordinatorFakeBuilder: SnapshotBuilding {
     func script(texts: [CompanyTexts?]) { state.withLock { $0.texts = texts } }
     func script(textsOnCancel: CompanyTexts) { state.withLock { $0.textsOnCancel = textsOnCancel } }
     func scriptNumbersIgnoreCancellation() { state.withLock { $0.numbersIgnoreCancellation = true } }
+    func scriptListingRule() { state.withLock { $0.appliesListingRule = true } }
     func scriptBusinessIgnoreCancellation() { state.withLock { $0.businessIgnoreCancellation = true } }
 
     func hold(numbers gate: CoordinatorGate?) { state.withLock { $0.numbersGate = gate } }
@@ -226,12 +233,13 @@ nonisolated final class CoordinatorFakeBuilder: SnapshotBuilding {
     }
 
     func numbers(for listing: CompanyListing) async throws -> CompanySnapshot {
-        let (gate, result, ignoresCancellation) = state.withLock {
-            state -> (CoordinatorGate?, Result<CompanySnapshot, any Error>?, Bool) in
+        let (gate, result, ignoresCancellation, listingRule) = state.withLock {
+            state -> (CoordinatorGate?, Result<CompanySnapshot, any Error>?, Bool, Bool) in
             state.calls.append(.numbers(listing.cik))
+            state.numbersListings.append(listing)
             let result = state.numbers[min(state.numbersIndex, state.numbers.count - 1)]
             state.numbersIndex += 1
-            return (state.numbersGate, result, state.numbersIgnoreCancellation)
+            return (state.numbersGate, result, state.numbersIgnoreCancellation, state.appliesListingRule)
         }
         await gate?.pass()
         if !ignoresCancellation { try Task.checkCancellation() }
@@ -240,7 +248,13 @@ nonisolated final class CoordinatorFakeBuilder: SnapshotBuilding {
             snapshot.savedAt = Date(timeIntervalSince1970: 0)
             return snapshot
         }
-        return try result.get()
+        let profile = try result.get()
+        guard listingRule else { return profile }
+        return CompanySnapshot(schemaVersion: profile.schemaVersion, cik: profile.cik, name: profile.name,
+                               tickers: listing.tickers.isEmpty ? profile.tickers : listing.tickers,
+                               exchange: listing.exchange ?? profile.exchange, industry: profile.industry,
+                               fiscalYear: profile.fiscalYear, filing: profile.filing, metrics: profile.metrics,
+                               businessText: profile.businessText, texts: profile.texts, savedAt: profile.savedAt)
     }
 
     func businessText(for snapshot: CompanySnapshot) async throws -> BusinessText? {

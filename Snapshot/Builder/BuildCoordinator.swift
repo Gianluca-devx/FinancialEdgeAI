@@ -382,7 +382,8 @@ final class BuildCoordinator {
 
         var snapshot: CompanySnapshot
         do {
-            snapshot = try await builder.numbers(for: Self.listing(for: current))
+            snapshot = Self.keepingListing(of: current,
+                                           in: try await builder.numbers(for: Self.refreshListing(for: current)))
             snapshot.businessText = try await builder.businessText(for: snapshot)
         } catch {
             logger.notice("Refresh of \(cik) stopped: \(String(describing: error), privacy: .public)")
@@ -447,6 +448,23 @@ final class BuildCoordinator {
 
     nonisolated static func listing(for snapshot: CompanySnapshot) -> CompanyListing {
         CompanyListing(cik: snapshot.cik, name: snapshot.name, tickers: snapshot.tickers, exchange: snapshot.exchange)
+    }
+
+    /// What a refresh asks the builder for: the company with no tickers and no exchange, so the builder takes them from
+    /// the new submissions (it prefers a listing's own), and a company that changed its ticker or moved to another
+    /// exchange shows the new ones.
+    nonisolated static func refreshListing(for snapshot: CompanySnapshot) -> CompanyListing {
+        CompanyListing(cik: snapshot.cik, name: snapshot.name, tickers: [], exchange: nil)
+    }
+
+    /// The refreshed snapshot, with the saved tickers or exchange kept only where the new submissions give none.
+    nonisolated static func keepingListing(of saved: CompanySnapshot, in new: CompanySnapshot) -> CompanySnapshot {
+        guard new.tickers.isEmpty || new.exchange == nil else { return new }
+        return CompanySnapshot(schemaVersion: new.schemaVersion, cik: new.cik, name: new.name,
+                               tickers: new.tickers.isEmpty ? saved.tickers : new.tickers,
+                               exchange: new.exchange ?? saved.exchange, industry: new.industry,
+                               fiscalYear: new.fiscalYear, filing: new.filing, metrics: new.metrics,
+                               businessText: new.businessText, texts: new.texts, savedAt: new.savedAt)
     }
 
     /// D6 rule 3: both texts set, and neither `failed`.

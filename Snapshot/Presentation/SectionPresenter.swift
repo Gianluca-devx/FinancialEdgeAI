@@ -91,7 +91,10 @@ nonisolated enum SectionPresenter {
 
         case .waitingForAppleIntelligence:
             switch availability {
-            case .available: return writing
+            // The copy table: with Apple Intelligence available the completion runs, and the card shows "Writing…".
+            // With nothing running (the screen has not started it yet, or the company was deleted meanwhile) it is not
+            // written yet, as a nil text: never a "Writing…" mark that nothing will end.
+            case .available: return isRunning ? writing : display(.message, body: Copy.Sections.notWrittenYet)
             case .unavailable(let reason): return display(.message, body: Copy.Sections.availabilityNote(reason))
             }
 

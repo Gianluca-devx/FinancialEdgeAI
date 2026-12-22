@@ -118,6 +118,35 @@ final class SnapshotModel {
         }
     }
 
+    /// A text on screen waits for Apple Intelligence (its availability note, or the report's opening lines): while it
+    /// does, the screen calls `watchAppleIntelligence()`, since the writer's availability is not observable.
+    var waitsForAppleIntelligence: Bool {
+        guard let texts = snapshot?.texts else { return false }
+        return [texts.overview, texts.business].contains { text in
+            switch text {
+            case .waitingForAppleIntelligence, .openingLines: true
+            case .written, .notStated, .descriptionNotFound, .failed, nil: false
+            }
+        }
+    }
+
+    /// D5 rule 9: once Apple Intelligence is available, the texts waiting for it are written with no network, as
+    /// opening the company would. Nothing starts while a build runs, for a company no longer saved, or when no text
+    /// would be written (the coordinator decides).
+    func checkAppleIntelligence() {
+        guard coordinator.hasTextsToWrite(cik: cik) else { return }
+        coordinator.open(cik: cik)
+    }
+
+    /// The screen's check while `waitsForAppleIntelligence`: `checkAppleIntelligence()` every `interval`, until the
+    /// task is cancelled (the screen goes away or the texts no longer wait).
+    func watchAppleIntelligence(every interval: Duration = .seconds(3)) async {
+        while !Task.isCancelled {
+            do { try await Task.sleep(for: interval) } catch { return }
+            checkAppleIntelligence()
+        }
+    }
+
     /// Retry from an edge state: a new build (or a join of a running one).
     func retry() {
         hasAppeared = true

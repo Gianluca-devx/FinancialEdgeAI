@@ -78,7 +78,7 @@ struct PresentationSectionPresenterTests {
         #expect(!idle.isWriting)
     }
 
-    @Test("Waiting for Apple Intelligence shows the availability note, or Writing… once it is available")
+    @Test("Waiting for Apple Intelligence shows the availability note, or Writing… once it is available and runs")
     func waiting() {
         #expect(Self.card(.waitingForAppleIntelligence, .unavailable(.modelNotReady)).body
                 == "Apple Intelligence is getting ready. The summary is written once it is.")
@@ -90,6 +90,13 @@ struct PresentationSectionPresenterTests {
         #expect(available.kind == .writing)
         #expect(available.body == "Writing\u{2026}")
         #expect(available.isWriting)
+        // Available with nothing running: not written yet, never a "Writing…" mark that nothing will end.
+        for online in [true, false] {
+            let idle = Self.card(.waitingForAppleIntelligence, .available, running: false, online: online)
+            #expect(idle.kind == .message)
+            #expect(idle.body == Copy.Sections.notWrittenYet)
+            #expect(!idle.isWriting)
+        }
     }
 
     @Test("Not found, failed, and nil")
@@ -135,7 +142,8 @@ struct PresentationSectionPresenterTests {
                         if case .unavailable(let reason) = availability {
                             #expect(card.body == Copy.Sections.availabilityNote(reason))
                         } else {
-                            #expect(card.kind == .writing)
+                            #expect(card.body == (running ? Copy.Sections.writing : Copy.Sections.notWrittenYet))
+                            #expect(card.isWriting == running)
                         }
                     case .descriptionNotFound:
                         #expect(card.body == Copy.Sections.descriptionNotFound)

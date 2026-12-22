@@ -92,6 +92,19 @@ final class BuildCoordinator {
         writer.availability
     }
 
+    /// Whether opening the saved company now would write a text with no network (D5 rule 9): nothing runs for it, its
+    /// copy on screen is saved and has a business text, and a text is nil, failed and not yet tried in this launch, or
+    /// waiting for Apple Intelligence (or kept as the opening lines) while the writer is now available. The snapshot
+    /// screen asks this while it shows such a text, since the writer's availability is not observable.
+    func hasTextsToWrite(cik: Int) -> Bool {
+        guard running[cik] == nil, !deleting.contains(cik), library.contains(cik: cik),
+              let snapshot = builds[cik]?.snapshot, snapshot.businessText != nil else { return false }
+        let availability = writer.availability
+        return SectionLength.Section.allCases.contains {
+            needsWriting(snapshot.texts[$0], cik: cik, availability: availability)
+        }
+    }
+
     /// The running build of a company, if any; tests await it.
     func task(for cik: Int) -> Task<RefreshOutcome, Never>? {
         running[cik]?.task

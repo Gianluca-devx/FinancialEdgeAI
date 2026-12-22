@@ -41,6 +41,11 @@ struct SnapshotScreen: View {
                 // Online again: a company that couldn't be opened offline is built now.
                 if isOnline { model.appear() }
             }
+            .task(id: model.waitsForAppleIntelligence) {
+                // Apple Intelligence may become available while the screen shows: its texts are then written.
+                guard model.waitsForAppleIntelligence else { return }
+                await model.watchAppleIntelligence()
+            }
     }
 
     @ViewBuilder private var content: some View {

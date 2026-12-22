@@ -299,6 +299,74 @@ struct ViewModelSnapshotTests {
         #expect(model.display?.business.kind == .text)
     }
 
+    @Test("Apple Intelligence becoming available while the screen shows writes the waiting texts")
+    func availableWhileOnScreen() async throws {
+        let saved = Samples.snapshot(businessText: Samples.business, texts: Samples.withoutAppleIntelligence)
+        let h = await CoordinatorHarness.make(saved: [saved], availability: .unavailable(.modelNotReady))
+        let model = h.snapshotModel(cik: cik)
+        model.appear()
+        await h.finish(cik)
+        #expect(model.waitsForAppleIntelligence)
+        model.checkAppleIntelligence()
+        #expect(h.coordinator.task(for: cik) == nil, "nothing to write while the model is not ready")
+
+        // The model finishes getting ready while the user reads: nothing runs yet, so no "Writing…" mark.
+        h.writer.availability = .available
+        #expect(model.display?.business.kind == .message)
+        #expect(model.display?.business.body == Copy.Sections.notWrittenYet)
+        #expect(model.display?.business.isWriting == false)
+
+        // The screen's check starts the completion: "Writing…" while it runs, then the texts.
+        model.checkAppleIntelligence()
+        #expect(model.isRunning)
+        #expect(model.display?.business.kind == .writing)
+        await h.finish(cik)
+        #expect(h.builder.calls == [.texts(.available)])
+        #expect(model.snapshot?.texts == Samples.written)
+        #expect(!model.waitsForAppleIntelligence)
+
+        // Written: the check starts nothing more.
+        model.checkAppleIntelligence()
+        #expect(h.coordinator.task(for: cik) == nil)
+        #expect(h.builder.textsCalls == 1)
+    }
+
+    @Test("A waiting text on a company deleted during its completion does not show Writing… for good")
+    func waitingAfterDelete() async throws {
+        let saved = Samples.snapshot(businessText: Samples.business, texts: Samples.withoutAppleIntelligence)
+        let h = await CoordinatorHarness.make(saved: [saved])
+        let texts = CoordinatorGate()
+        h.builder.hold(texts: texts)
+        let model = h.snapshotModel(cik: cik)
+        model.appear()
+        await texts.arrived()
+        #expect(model.display?.business.kind == .writing)
+
+        await h.coordinator.delete(cik: cik)
+        #expect(!model.isRunning)
+        #expect(model.snapshot?.texts.business == .waitingForAppleIntelligence)
+        #expect(model.display?.business.kind == .message)
+        #expect(model.display?.business.isWriting == false)
+        model.checkAppleIntelligence()
+        #expect(h.coordinator.task(for: cik) == nil, "a company no longer saved is not completed")
+    }
+
+    @Test("Opening lines kept after a failed rewrite are not retried by the screen's check in the same launch")
+    func checkAfterFailedRewrite() async throws {
+        let saved = Samples.snapshot(businessText: Samples.business, texts: Samples.withoutAppleIntelligence)
+        let h = await CoordinatorHarness.make(saved: [saved])
+        h.builder.script(texts: [Samples.failed])
+        let model = h.snapshotModel(cik: cik)
+        model.appear()
+        await h.finish(cik)
+        #expect(h.builder.textsCalls == 1)
+        #expect(model.waitsForAppleIntelligence, "the opening lines stay")
+
+        model.checkAppleIntelligence()
+        #expect(h.coordinator.task(for: cik) == nil, "once per launch after a failure")
+        #expect(h.builder.textsCalls == 1)
+    }
+
     // MARK: - Refresh
 
     @Test("Pull to refresh says offline, couldn't update, or nothing when updated")

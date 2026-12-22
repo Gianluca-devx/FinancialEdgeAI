@@ -1,8 +1,9 @@
 # Product 2: Snapshot v1 (counts only)
 
 Spec: `Specs/product-2-snapshot-v1.md` (approved on 2026-12-16, under the user's delegation), with Amendment 1
-(2026-12-21, written after the live check). The live check's draw, snapshots, filings and checks are private
-(`RealSet/snapshot-live/`, git-ignored). This file holds only counts, and names no company.
+(2026-12-21, written after the live check) and Amendment 2 (2026-12-22, written after the second number check). The live
+check's draw, snapshots, filings and checks are private (`RealSet/snapshot-live/`, git-ignored). This file holds only
+counts, and names no company.
 
 ## What was built
 
@@ -28,16 +29,16 @@ The work ran in waves, each built in its own worktree, then reviewed and fixed b
 
 | # | Criterion | Result |
 |---|---|---|
-| 1 | Builds with no warnings; all tests pass; the research suite stays green | **Met.** 1,110 `SnapshotTests` cases pass, 0 fail, 1 skipped (the live check, gated), 0 Swift warnings. The research suite (407 cases) and the 64 script tests pass |
-| 2 | Every tamper patch makes a test fail | **Met.** At least 125 tamper patches, each reverted, none committed (see "Tamper checks") |
+| 1 | Builds with no warnings; all tests pass; the research suite stays green | **Met.** 1,108 `SnapshotTests` cases pass, 0 fail, 1 skipped (the live check, gated), 0 Swift warnings. The research suite (407 cases) and the 64 script tests pass |
+| 2 | Every tamper patch makes a test fail | **Met.** At least 126 tamper patches, each reverted, none committed (see "Tamper checks") |
 | 3 | Every screen and state built; previews in light, dark and AX5; the main flow on the simulator | **Met.** 109 previews rendered and looked at; the main flow run on the simulator (98 screenshots, kept outside the repository) |
-| 4 | No number shown differs from its filing | **Not yet met: 2 values differ, 1 cause** (see "The number check"); the user's decision is pending |
+| 4 | No number shown differs from its filing | **Met after Amendment 2,** on the 7 filers checked: 0 values differ (see "The number check"). The other 4 built filers were not checked |
 | 5 | Privacy: no company name, report text or real number committed; the branch searched before the merge | **Met after a history rewrite** (see "Privacy") |
 | 6 | No advice wording; every missing value shows a reason | **Met** (the tests) |
 
 ## Tests
 
-- **`SnapshotTests`,** at `ae8ba4c`: 1,110 passed, 0 failed, 1 skipped, 0 Swift warnings. The count grew as each step was
+- **`SnapshotTests`,** at `c43e3ae`: 1,108 passed, 0 failed, 1 skipped, 0 Swift warnings. The count grew as each step was
   merged:
 
   | After | Passed |
@@ -48,6 +49,7 @@ The work ran in waves, each built in its own worktree, then reviewed and fixed b
   | the simulator run | 1,035 |
   | Amendment 1 | 1,078 |
   | the final review | 1,110 |
+  | Amendment 2 (3 repeated cases of the removed tag dropped, 1 test added) | 1,108 |
 
 - **The live check** (`LiveCheckTests`) runs only with `TEST_RUNNER_SNAPSHOT_LIVE=1`. It reads the private draw and writes
   counts and snapshots to the private folder.
@@ -65,7 +67,8 @@ Each patch broke one rule on purpose, the suite was run, at least one test faile
 | Amendment 1, built (one per change, two for change 1) | 6 |
 | Amendment 1, reviewed | 10 |
 | the final review's fixes (one per fix) | 10 |
-| **In all** | **at least 125** |
+| Amendment 2 (the tag put back) | 1 |
+| **In all** | **at least 126** |
 
 The wiring and the simulator run added tests whose failure on the old code was checked, but did not count patches.
 
@@ -92,9 +95,14 @@ index, and five more listed filers.
 - **The 36 missing in run 5:** 18 `notInFiling`, 17 `inputMissing` and 1 `negativeEquity`.
 - **History breaks:** run 5 shows a break in the history (a change of tag between years) for 5 filers, against 3 before.
   Two of the numbers found again by Amendment 1 change tag across the years.
-- **Runs 3 and 4** (after the fixes) met a very slow SEC: one 4.6 MB file took 52 s, and another 140 s. 3 and then 2
-  filers failed on timeouts or a dropped connection. The app showed the errors the spec gives, with nothing saved half
-  done. Run 5, with the SEC fast again, built all 11.
+- **Runs 3 and 4** (after Amendment 1) met a very slow SEC: one 4.6 MB file took 52 s, and once stopped partway after
+  140 s. In run 3, 3 filers failed on timeouts or a dropped connection. In run 4, 1 filer failed, and 2 more got their
+  numbers without their texts. Run 5, with the SEC fast again, built all 11.
+- **Run 6** (after Amendment 2, the same draw): 11 of 12 built. Of the 198 metric values, 196 are identical to run 5's and
+  2 changed, both as intended: one filer's total debt and debt to equity are now missing, with their reason. That leaves
+  160 values (113 reported, 47 computed) and 38 missing: 19 `notInFiling`, 18 `inputMissing` and 1 `negativeEquity`. A
+  break in the history shows for 4 filers. Apple's model was not ready on the simulator in this run, so the texts are
+  the opening lines; the change does not touch the texts, and run 5's results for them stand.
 
 ## The number check (adversarial, one agent per filer)
 
@@ -103,24 +111,30 @@ labels), and audited every missing metric against the filing's XBRL facts. The c
 the bank, the insurer, both over-the-counter filers, the cross-reference filer, and two listed filers chosen for their
 missing metrics. The first attempt on all 11 hit the usage limit.
 
-| | Before Amendment 1 | After Amendment 1 |
-|---|---|---|
-| Values compared | 118 | 129 |
-| Match the statement | 92 | 110 |
-| Lines the statements do not show | 14 | 14 |
-| Missing in the app, shown in the filing | 8 | 3 |
-| Differ from the filing | 4 (2 causes) | **2 (1 cause)** |
+| | Before Amendment 1 | After Amendment 1 | After Amendment 2 |
+|---|---|---|---|
+| Values compared | 118 | 129 | 129 |
+| Match the statement | 92 | 110 | 108 |
+| Lines the statements do not show | 14 | 14 | 14 |
+| Missing in the app, shown in the filing | 8 | 3 | 7 |
+| Differ from the filing | 4 (2 causes) | 2 (1 cause) | **0** |
 
 - **What Amendment 1 changed:** total debt from more tags (a zero no longer hides a value), the largest interest-expense
   tag, a bank's cash tag, the negative-equity reason first, accurate wording for missing numbers, and the Item 1 fallback.
   The 4 differences before it are gone.
-- **The 3 still missing** exist in the filing only with a dimension, which the SEC's company facts leave out: two-class
-  EPS, total debt split by segment, and capital spending under a company axis. Amendment 1 accepts these. Their wording,
-  "The SEC's data for this filing doesn't include …", is true.
-- **The 2 still differing:** one filer's previous-year total debt and the debt to equity built on it. The app reads
-  `NotesPayable`, but that year the filer also had convertible notes under its own, company-specific tag, which company
-  facts leave out. So the app's value is about one sixth of the statement's. The current year matches. **Open: the
-  user's decision.**
+- **The 3 still missing after it** exist in the filing only with a dimension, which the SEC's company facts leave out:
+  two-class EPS, total debt split by segment, and capital spending under a company axis. Amendment 1 accepts these. Their
+  wording, "The SEC's data for this filing doesn't include …", is true.
+- **The 2 that still differed after it:** one filer's previous-year total debt, and the debt to equity built on it. The app
+  read `NotesPayable`, but that year the filer also had convertible notes under its own, company-specific tag, which
+  company facts leave out. So the app showed about one sixth of the statement's debt.
+- **What Amendment 2 changed:** the user chose to stop reading `NotesPayable` (2026-12-22). That filer's total debt and debt
+  to equity are now missing for both years, with their reason. The cost is 2 current-year values that did match, which is
+  why the matches fall from 110 to 108 and the missing rise from 3 to 7.
+- **How the last column was obtained:** no agent was run again. Run 6's metrics were compared with run 5's by a script. The
+  196 that are identical keep their verdicts, and the 4 compared values of the other 2 were counted as missing.
+- **The known limit that stays:** a line filed under a company's own tag is invisible to the app, whichever standard tag it
+  reads. The check found one such case on 7 filers. Others can exist on filers not checked.
 - **The texts:** the check read the written summaries of 7 companies (14 texts) against Item 1. It found 5 claims that
   Item 1 does not support, in 2 companies: a segment count, and the state of incorporation read as the headquarters. The
   model is greedy, so the same Item 1 gives the same text, and run 5's texts are identical to run 2's where the input is
@@ -170,7 +184,6 @@ Four reviewers, one per lens, each checked by a skeptic, then one agent fixed wh
 
 ## Open for the user
 
-- The 2 differing values (above).
 - The AI note says "It can miss details." but not that a summary can be wrong.
 - Item 1 on a cross-reference filing keeps only its first page (running headers). The fallback may reach a heading in
   Item 7.

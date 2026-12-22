@@ -61,6 +61,18 @@ struct ViewsContrastTests {
         }
     }
 
+    @Test("Saved's swipe to delete keeps the system red over the accent tint")
+    func deleteSwipeIsRed() throws {
+        let lines = try Self.codeLines("Snapshot/Views/LibraryView.swift").map(\.text)
+        let start = try #require(lines.firstIndex { $0.contains(".swipeActions(") })
+        let button = try #require(lines[start...].firstIndex { $0.contains("Button(role: .destructive)") })
+        // The swipe action's own modifiers: from the button to the end of the swipeActions closure.
+        let end = try #require(lines[button...].firstIndex { $0.trimmingCharacters(in: .whitespaces) == "}" &&
+            $0.prefix { $0 == " " }.count < lines[button].prefix { $0 == " " }.count })
+        #expect(lines[button..<end].contains { $0.contains(".tint(.red)") },
+                "the destructive button inherits the accent tint and shows blue")
+    }
+
     @Test("Every list section header sets the neutral text colour")
     func sectionHeaders() throws {
         var headers = 0

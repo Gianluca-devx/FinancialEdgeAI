@@ -61,6 +61,9 @@ struct LibraryContentView: View {
                             } label: {
                                 Label(Copy.Saved.delete, systemImage: "trash")
                             }
+                            // The system red of a destructive action: the accent tint set on the screen and the tabs
+                            // would otherwise turn it into a blue button like the harmless ones.
+                            .tint(.red)
                         }
                 }
             } header: {

@@ -6,8 +6,8 @@
 //  reads the build the `BuildCoordinator` publishes for the company; it never owns the build, so leaving the screen
 //  cancels nothing.
 //
-//  The view calls `appear()` when it appears (also when the app comes back to the front), `retry()` from an edge state's
-//  Retry, and `refresh()` on pull to refresh, showing the message it returns.
+//  The view calls `screenAppeared()` when it appears, `appear()` when the app comes back to the front or the phone comes
+//  online, `retry()` from an edge state's Retry, and `refresh()` on pull to refresh, showing the message it returns.
 //
 
 import Foundation
@@ -145,6 +145,16 @@ final class SnapshotModel {
             do { try await Task.sleep(for: interval) } catch { return }
             checkAppleIntelligence()
         }
+    }
+
+    /// The view's `.onAppear`: the first time, `appear()` opens the company. Coming back to the screen (a number detail
+    /// or All numbers popped, another tab and back) starts nothing for a saved company, so the document of a copy with
+    /// no texts is not fetched again on every return: its build goes on in the coordinator, and a completion waits for
+    /// the app to come to the front, the phone to come online, or Apple Intelligence to become available. A company that
+    /// could not be opened offline is still built once the phone is online.
+    func screenAppeared() {
+        guard !hasAppeared || !isSaved else { return }
+        appear()
     }
 
     /// Retry from an edge state: a new build (or a join of a running one).

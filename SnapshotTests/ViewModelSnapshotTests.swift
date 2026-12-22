@@ -279,6 +279,44 @@ struct ViewModelSnapshotTests {
         }
     }
 
+    @Test("Coming back to the screen from a number detail or another tab starts nothing for a saved company")
+    func screenReappearsStartsNothing() async throws {
+        let saved = Samples.snapshot(businessText: nil, texts: .pending)
+        let h = await CoordinatorHarness.make(saved: [saved])
+        h.builder.script(business: [.failure(BuildError.network(.blocked))])
+        let model = h.snapshotModel(cik: cik)
+        model.screenAppeared()
+        await h.finish(cik)
+        #expect(h.builder.businessCalls == 1, "the first appearance completes the copy")
+        #expect(model.display?.overview.body == Copy.Sections.notWrittenYet)
+
+        // A number detail is pushed and popped: the screen appears again.
+        model.screenAppeared()
+        #expect(h.coordinator.task(for: cik) == nil, "no run: the file is not read again, no card shows Writing…")
+        #expect(!model.isRunning)
+        #expect(h.builder.businessCalls == 1, "the document is not fetched on every return")
+
+        // The app comes back to the front: the completion runs again.
+        model.appear()
+        await h.finish(cik)
+        #expect(h.builder.businessCalls == 2)
+    }
+
+    @Test("A company that could not be opened offline is built when its screen appears again online")
+    func screenReappearsOnline() async throws {
+        let h = await CoordinatorHarness.make(online: false)
+        let model = h.snapshotModel(northvale)
+        model.screenAppeared()
+        await h.finish(cik)
+        #expect(model.edgeState == Copy.Edge.offline(companyName: "Northvale Instruments"))
+
+        h.connectivity.isOnline = true
+        model.screenAppeared()
+        await h.finish(cik)
+        #expect(h.builder.numbersCalls == 1)
+        #expect(model.display != nil)
+    }
+
     @Test("Coming back to a saved company completes it once Apple Intelligence is on")
     func reappearCompletes() async throws {
         let saved = Samples.snapshot(businessText: Samples.business, texts: Samples.withoutAppleIntelligence)

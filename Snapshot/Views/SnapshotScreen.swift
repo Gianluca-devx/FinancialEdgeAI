@@ -29,9 +29,10 @@ struct SnapshotScreen: View {
     }
 
     var body: some View {
-        // One container for every state, so `appear()` runs when the screen appears, not when its state changes.
+        // One container for every state, so the screen opens the company when it appears, not when its state changes.
+        // Coming back from a number detail or another tab starts nothing (`screenAppeared()`).
         ZStack { content }
-            .onAppear { model.appear() }
+            .onAppear { model.screenAppeared() }
             .onChange(of: scenePhase) { _, phase in
                 // Back to the front: completes a saved copy (Apple Intelligence may be on now) and refreshes the
                 // notes, which follow the writer's availability.

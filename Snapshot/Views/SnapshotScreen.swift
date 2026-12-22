@@ -52,8 +52,7 @@ struct SnapshotScreen: View {
                 .navigationBarTitleDisplayMode(.inline)
         } else if let display = model.display {
             // The content view sets its own navigation title.
-            SnapshotContentView(display: display, stageText: model.stageText,
-                                refresh: { await model.refresh() },
+            SnapshotContentView(display: display, stageText: model.stageText, refresh: refresh,
                                 onSelectMetric: { key in onOpen(.metric(cik: model.cik, key: key)) },
                                 onSeeAll: { onOpen(.allNumbers(cik: model.cik)) })
         } else {
@@ -61,6 +60,12 @@ struct SnapshotScreen: View {
                 .navigationTitle(model.companyName)
                 .navigationBarTitleDisplayMode(.inline)
         }
+    }
+
+    /// Pull to refresh only while the company is saved: a deleted one stays on screen, without it.
+    private var refresh: SnapshotContentView.Refresh? {
+        guard model.canRefresh else { return nil }
+        return { await model.refresh() }
     }
 
     /// Retry builds again; OK goes back.

@@ -17,7 +17,8 @@ struct SnapshotContentView: View {
     let display: SnapshotDisplay
     /// The stage line while the company loads ("Reading the numbers…"); nil once it is done.
     var stageText: String?
-    var refresh: Refresh
+    /// Nil: no pull to refresh (the company is not saved).
+    var refresh: Refresh?
     var onSelectMetric: (MetricKey) -> Void
     var onSeeAll: () -> Void
 
@@ -28,7 +29,7 @@ struct SnapshotContentView: View {
 
     /// - Parameter bannerMessage: a message already showing (for previews and the render test).
     init(display: SnapshotDisplay, stageText: String? = nil, bannerMessage: String? = nil,
-         refresh: @escaping Refresh = { nil }, onSelectMetric: @escaping (MetricKey) -> Void = { _ in },
+         refresh: Refresh? = { nil }, onSelectMetric: @escaping (MetricKey) -> Void = { _ in },
          onSeeAll: @escaping () -> Void = {}) {
         self.display = display
         self.stageText = stageText
@@ -64,9 +65,7 @@ struct SnapshotContentView: View {
         }
         .modifier(ScrollTitle(title: display.header.name, revealAfter: nameBottom))
         .background(Color(Theme.groupedBackground))
-        .refreshable { @MainActor in
-            await runRefresh()
-        }
+        .modifier(PullToRefresh(isOn: refresh != nil) { await runRefresh() })
         // At the bottom, above the tab bar: at the top it covered the company's name while it showed.
         .overlay(alignment: .bottom) {
             if let bannerMessage {
@@ -85,6 +84,7 @@ struct SnapshotContentView: View {
     }
 
     private func runRefresh() async {
+        guard let refresh else { return }
         let message = await refresh()
         withAnimation { bannerMessage = message }
         if let message {
@@ -343,6 +343,22 @@ extension SnapshotContentView {
             .foregroundStyle(Color(Theme.neutralText))
             .padding(.horizontal, 4)
             .accessibilityElement(children: .combine)
+        }
+    }
+
+    /// Pull to refresh, only when `isOn`: with it off the scroll view has no refresh control at all.
+    struct PullToRefresh: ViewModifier {
+        let isOn: Bool
+        let action: @MainActor () async -> Void
+
+        func body(content: Content) -> some View {
+            if isOn {
+                content.refreshable { @MainActor in
+                    await action()
+                }
+            } else {
+                content
+            }
         }
     }
 

@@ -96,8 +96,10 @@ final class SnapshotModel {
         snapshot.map { SnapshotPresenter.detail(key, in: $0) }
     }
 
-    /// Pull to refresh is offered once a snapshot is on screen.
-    var canRefresh: Bool { snapshot != nil }
+    /// Pull to refresh is offered once a snapshot is on screen, and only while its file exists (D6 rules 3 to 5): a
+    /// company deleted in Saved while its screen stays open in Search has no saved copy to keep or replace, and a
+    /// refresh must not save it again.
+    var canRefresh: Bool { snapshot != nil && isSaved }
 
     // MARK: - Actions
 
@@ -122,9 +124,11 @@ final class SnapshotModel {
         open()
     }
 
-    /// Pull to refresh (D6 rules 3 and 4): nil when the file was updated, otherwise the message to show.
+    /// Pull to refresh (D6 rules 3 and 4): nil when the file was updated, otherwise the message to show. Nothing runs,
+    /// and nothing is said, when the company is no longer saved (`canRefresh`).
     func refresh() async -> String? {
-        switch await coordinator.refresh(cik: cik) {
+        guard canRefresh else { return nil }
+        return switch await coordinator.refresh(cik: cik) {
         case .updated: nil
         case .offline: Copy.SnapshotScreen.refreshOffline
         case .failed: Copy.SnapshotScreen.refreshFailed

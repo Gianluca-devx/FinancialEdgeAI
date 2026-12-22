@@ -322,6 +322,31 @@ struct ViewModelSnapshotTests {
         #expect(model.snapshot?.metrics == Samples.refreshedMetrics())
     }
 
+    @Test("A company deleted while its screen stays open offers no pull to refresh, and is never saved again by one",
+          arguments: [true, false])
+    func noRefreshAfterDelete(online: Bool) async throws {
+        let saved = Samples.snapshot(businessText: Samples.business, texts: Samples.written)
+        let h = await CoordinatorHarness.make(saved: [saved])
+        let model = h.snapshotModel(cik: cik)
+        model.appear()
+        await h.finish(cik)
+        #expect(model.canRefresh)
+
+        // Saved, in the other tab: the company is swiped away while this screen stays open.
+        await h.coordinator.delete(cik: cik)
+        #expect(model.display != nil, "the deleted copy stays on screen")
+        #expect(!model.canRefresh)
+
+        // A complete refresh would save it again; offline, the message would claim a saved copy.
+        h.connectivity.isOnline = online
+        h.builder.script(numbers: [.success(Samples.snapshot(metrics: Samples.refreshedMetrics()))])
+        #expect(await model.refresh() == nil, "no message about a saved copy that no longer exists")
+        #expect(h.builder.calls.isEmpty)
+        #expect(await h.store.saves.isEmpty)
+        #expect(await h.store.bytes(cik: cik) == nil)
+        #expect(!h.library.contains(cik: cik))
+    }
+
     @Test("A refresh keeps the saved copy on screen, with no stage line, until the new one is saved")
     func refreshKeepsSavedCopy() async throws {
         let saved = Samples.snapshot(businessText: Samples.business, texts: Samples.written)
